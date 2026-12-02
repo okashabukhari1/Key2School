@@ -1,0 +1,96 @@
+@media print {
+  @page {
+    margin: 13mm;
+  }
+  body {
+    background: var(--white);
+    color: var(--print-ink);
+    font-size: 10pt;
+  }
+  .sidebar,
+  .admin-topbar,
+  .admin-footer,
+  .admin-tabs,
+  .admin-filters,
+  .report-filters,
+  .candidate-toolbar,
+  .header,
+  .topbar,
+  .footer,
+  .toast,
+  .skip-link,
+  .actions,
+  .pagination,
+  .breadcrumb,
+  .select-page,
+  dialog,
+  .workspace-notice {
+    display: none !important;
+  }
+  .admin-layout,
+  .admin-main,
+  .profile-grid,
+  .content-grid {
+    display: block;
+  }
+  .admin-content,
+  .shell {
+    width: 100%;
+    padding: 0;
+    margin: 0;
+  }
+  .panel,
+  .metric {
+    break-inside: avoid;
+    border: 1px solid var(--print-border);
+    margin: 0 0 10px;
+  }
+  .admin-record-panel,
+  .table-scroll {
+    break-inside: auto;
+    overflow: visible;
+  }
+  table {
+    font-size: 9pt;
+  }
+  tr,
+  th,
+  td {
+    break-inside: avoid;
+  }
+  th {
+    background: var(--print-table-head);
+  }
+  .admin-record-panel td:last-child,
+  .admin-record-panel th:last-child {
+    display: none;
+  }
+  .print-table #app,
+  .print-dialog #app {
+    display: none;
+  }
+  .print-table #print-sheet {
+    display: block;
+  }
+  .print-dialog dialog {
+    display: block !important;
+    position: static;
+    box-shadow: none;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    width: 100%;
+    max-height: none;
+    overflow: visible;
+  }
+  .print-dialog dialog::backdrop {
+    display: none;
+  }
+  .print-dialog dialog header {
+    position: static;
+    background: var(--white);
+  }
+  .print-dialog dialog header form {
+    display: none;
+  }
+}

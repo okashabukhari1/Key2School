@@ -1,0 +1,55 @@
+@font-face {
+  font-family: Inter;
+  src: url('../assets/fonts/inter.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: Manrope;
+  src: url('../assets/fonts/manrope.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: swap;
+}
+:root {
+  --navy: #142d4e;
+  --navy-deep: #0e223b;
+  --teal: #087f8c;
+  --teal-dark: #076975;
+  --teal-pale: #e6f3f3;
+  --gold: #d4a853;
+  --gold-pale: #fbf2dd;
+  --bg: #f4f7fa;
+  --white: #fff;
+  --text: #172334;
+  --muted: #52647b;
+  --secondary: #64748b;
+  --border: #e2e8f0;
+  --danger: #9c2c3b;
+  --danger-bg: #fbeaec;
+  --success: #186446;
+  --success-bg: #e5f4eb;
+  --ink-on-navy: #e0e9f2;
+  --muted-on-navy: #c8d7e8;
+  --text-gold: #f0cb85;
+  --gold-hover: #e4bf76;
+  --divider-on-navy: #ffffff40;
+  --outline-on-navy: #ffffff80;
+  --hover-on-navy: #ffffff1a;
+  --teal-hover: #055560;
+  --border-hover: #afbccc;
+  --control-border: #bcc9d7;
+  --ink-gold: #714b0e;
+  --table-head: #eef3f8;
+  --dialog-shadow: #0e223b30;
+  --dialog-overlay: #0e223b9c;
+  --print-ink: #111;
+  --print-border: #aaa;
+  --print-table-head: #eee;
+  --font: Inter, system-ui, sans-serif;
+  --display: Manrope, Inter, system-ui, sans-serif;
+  --shell: 1320px;
+  --gutter: clamp(18px, 4.15vw, 68px);
+  --section: clamp(56px, 7vw, 100px);
+  --radius: 5px;
+  --shadow: 0 6px 24px #142d4e10;
+}
