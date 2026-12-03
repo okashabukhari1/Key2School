@@ -1,0 +1,352 @@
+.official-brand img {
+  display: block;
+  width: auto;
+  height: 60px;
+  max-width: 120px;
+  flex: none;
+  object-fit: contain;
+}
+
+.sidebar .official-brand img,
+.login-aside .official-brand img {
+  width: 54px;
+  height: 43px;
+  background: var(--white);
+  border-radius: 2px;
+}
+
+.workflow-tabs {
+  display: flex;
+  gap: clamp(8px, 2.3vw, 32px);
+  border-bottom: 1px solid var(--border);
+  margin-top: var(--space-16);
+}
+
+.workflow-tabs a {
+  padding: var(--space-12) 0;
+  min-height: 44px;
+  border-bottom: 2px solid transparent;
+  font-size: clamp(12px, 1.5vw, 15px);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.workflow-tabs a[aria-current='page'] {
+  border-color: var(--gold);
+  color: var(--navy-deep);
+}
+
+.workflow-tabs a:hover {
+  color: var(--ink-gold);
+  border-color: var(--text-gold);
+}
+
+.workflow-panel {
+  max-width: min(100% - var(--gutter) * 2, 850px);
+  padding: clamp(20px, 3.4vw, 48px);
+  border-color: var(--border);
+}
+
+.contact-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.62fr) minmax(0, 1.38fr);
+  gap: clamp(18px, 4vw, 64px);
+  align-items: start;
+}
+
+.contact-layout .workflow-panel {
+  max-width: 100%;
+}
+
+.contact-info {
+  padding: clamp(20px, 3vw, 38px);
+  background: var(--ivory);
+  border-top: 2px solid var(--gold);
+  min-width: 0;
+}
+
+.contact-info h2,
+.workflow-panel h2,
+.workflow-faq h2 {
+  font-size: clamp(23px, 2.6vw, 33px);
+}
+
+.contact-info dl {
+  margin: var(--space-24) 0;
+}
+
+.contact-info dl > div {
+  margin-bottom: var(--space-16);
+}
+
+.contact-info dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--navy);
+  font-weight: 650;
+}
+
+.contact-info dd {
+  margin: 3px 0 0 25px;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+
+.workflow-faq {
+  max-width: 850px;
+  margin-inline: auto;
+}
+
+.faq-body p {
+  margin: 0;
+  padding: 0 14px 14px 0;
+}
+
+@supports (interpolate-size: allow-keywords) {
+  .faq details {
+    interpolate-size: allow-keywords;
+  }
+  .faq details::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+      height 220ms ease,
+      content-visibility 220ms allow-discrete;
+  }
+  .faq details[open]::details-content {
+    height: auto;
+  }
+}
+
+.field input,
+.field select,
+.field textarea {
+  transition:
+    border-color 180ms ease,
+    background-color 180ms ease;
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  border-color: var(--gold);
+}
+
+.field [aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.button:active,
+.icon-button:active {
+  transform: translateY(1px);
+}
+
+.workflow-success svg {
+  color: var(--success);
+  animation: confirm-appear 240ms ease both;
+}
+
+@keyframes confirm-appear {
+  from {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+}
+
+.toast:not([hidden]) {
+  animation: toast-appear 220ms ease both;
+}
+
+@keyframes toast-appear {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+
+dialog {
+  transition:
+    display 230ms allow-discrete,
+    overlay 230ms allow-discrete,
+    opacity 230ms ease,
+    transform 230ms ease;
+}
+
+dialog:not([open]) {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+dialog[open] {
+  opacity: 1;
+  transform: none;
+}
+
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+dialog.drawer {
+  inset: 0 0 0 auto;
+  margin: 0 0 0 auto;
+  width: min(100%, 710px);
+  height: 100%;
+  max-height: 100%;
+  max-width: 100%;
+  border-radius: 0;
+}
+
+dialog.drawer:not([open]) {
+  transform: translateX(20px);
+}
+
+@starting-style {
+  dialog.drawer[open] {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+}
+
+dialog.drawer > header {
+  padding: clamp(18px, 3vw, 30px);
+}
+
+dialog.drawer .dialog-content {
+  padding: clamp(18px, 3vw, 32px);
+}
+
+.listing-detail .detail-summary {
+  background: var(--ivory);
+  border-top: 2px solid var(--gold);
+  margin-bottom: var(--space-24);
+  padding: var(--space-16);
+}
+
+.listing-detail .detail-summary .detail-list {
+  margin-bottom: var(--space-12);
+}
+
+.listing-detail .prose h2 {
+  font-size: clamp(21px, 3.1vw, 27px);
+}
+
+.related-links {
+  border-top: 1px solid var(--border);
+  margin-top: var(--space-24);
+  padding-top: var(--space-16);
+}
+
+.catalogue .card {
+  transition:
+    border-color 180ms ease,
+    transform 180ms ease;
+}
+
+.catalogue .card:hover {
+  border-color: var(--gold);
+  transform: translateY(-3px);
+}
+
+.catalogue .card h3 {
+  font-size: clamp(18px, 1.7vw, 24px);
+}
+
+.catalogue .card p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.catalog-grid > .card {
+  animation: catalog-appear 280ms ease both;
+}
+.catalog-grid > .card:nth-child(2) {
+  animation-delay: 90ms;
+}
+.catalog-grid > .card:nth-child(3) {
+  animation-delay: 180ms;
+}
+
+@keyframes catalog-appear {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (max-width: 720px) {
+  .contact-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .official-brand img {
+    height: 48px;
+  }
+  .workflow-tabs {
+    justify-content: space-between;
+  }
+  .workflow-tabs a {
+    padding-inline: 2px;
+  }
+  .workflow-panel {
+    padding: 18px;
+  }
+}
+
+.catalog-context {
+  font-size: 13px;
+}
+.catalog-results-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  align-self: flex-end;
+  min-height: 42px;
+}
+.catalog-view-controls {
+  align-items: flex-end;
+}
+.catalog-view-controls .icon-button {
+  width: 42px;
+  height: 42px;
+}
+dialog.filter-drawer {
+  inset: 0 auto 0 0;
+  margin: 0 auto 0 0;
+  width: min(100%, 390px);
+}
+dialog.filter-drawer:not([open]) {
+  transform: translateX(-100%);
+}
+@starting-style {
+  dialog.filter-drawer[open] {
+    transform: translateX(-100%);
+  }
+}
+dialog.filter-drawer .filters {
+  display: block;
+  border: 0;
+  border-radius: 0;
+  background: var(--white);
+}
+
+.editorial-public .page-intro {
+  background: var(--ivory);
+}
+
+.editorial-public .page-intro .shell::after {
+  content: '';
+  display: block;
+  width: 44px;
+  height: 2px;
+  margin-top: var(--space-16);
+  background: var(--gold);
+}

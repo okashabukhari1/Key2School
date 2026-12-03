@@ -421,6 +421,16 @@
       'Classroom management development day',
       'Our school is planning a professional learning day with a focus on daily routines and positive classroom culture.',
     ],
+    [
+      'Consultancy',
+      'Academic review for a middle school',
+      'Our academic team would like a review of lesson planning, student assessment and follow-up routines.',
+    ],
+    [
+      'Creative',
+      'Reading corner concept for a primary classroom',
+      'We would like to discuss low shelving, accessible book selection and a small classroom display using existing materials.',
+    ],
   ];
 
   const testimonialQuotes = [
@@ -601,6 +611,7 @@
       'Vice Principal',
     ];
     const schools = schoolNames.map((name, index) => ({
+      verified: false,
       id: recordId('SCH', index),
       name,
       city: cities[index % cities.length],
@@ -628,7 +639,12 @@
         '. Sessions give school teams time to work through realistic examples and plan how to follow up on learning.',
       city: cities[index % cities.length],
     }));
-    const training = trainingModules.map(([title, objective, activity], index) => {
+    const training = trainingModules.map(([oldTitle, oldObjective, oldActivity], index) => {
+      const [title, objective, activity, officialCategory] = window.K2Brand.programmes[index] || [
+        oldTitle,
+        oldObjective,
+        oldActivity,
+      ];
       const categoryIndex = index % trainingCategories.length;
       const trainer = trainers[index >= 10 && categoryIndex < 5 ? categoryIndex + 10 : categoryIndex];
       const mode = [2, 6, 10, 14, 17].includes(index) ? 'Online' : 'Physical';
@@ -636,7 +652,8 @@
       return {
         id: recordId('TR', index),
         title,
-        category: trainingCategories[categoryIndex],
+        category: officialCategory || trainingCategories[categoryIndex],
+        ...(officialCategory ? { legacyTitle: oldTitle } : {}),
         city: trainer.city,
         mode,
         date: date(eventDay),
@@ -678,22 +695,30 @@
             : 'Classroom teachers, subject leads and academic coordinators',
         eligibility:
           'Current or aspiring education professionals. Bring a classroom or school example you can discuss.',
-        venue:
-          mode === 'Online'
-            ? 'Live online workshop'
-            : 'Key2School Professional Learning Centre, ' + trainer.city,
+        venue: mode === 'Online' ? 'Live online workshop' : 'Illustrative venue in ' + trainer.city,
         certificate: 'A certificate of participation is available upon completion.',
         status: index === 11 ? 'Draft' : index === 19 ? 'Archived' : 'Published',
         image: ['workshop', 'leadership', 'classroom', 'team', 'planning'][index % 5],
         createdAt: timestamp(Math.min(-7 - index, eventDay - 28)),
       };
     });
+    const resourceGroups = {
+      4: 'School Policies and SOPs',
+      8: 'School Management Resources',
+      16: 'Science Activities',
+      17: 'Inclusive Education',
+      18: 'Literacy Materials',
+      32: 'Creative Classroom Materials',
+      33: 'Literacy Materials',
+      34: 'Mathematics Toolkits',
+    };
     const resources = resourceNames.map((title, index) => {
       const categoryIndex = index % resourceCategories.length;
       return {
         id: recordId('RES', index),
         title,
-        category: resourceCategories[categoryIndex],
+        category: resourceGroups[index] || resourceCategories[categoryIndex],
+        ...(resourceGroups[index] ? { legacyCategory: resourceCategories[categoryIndex] } : {}),
         format: resourceFormats[categoryIndex],
         description: resourceDescriptions[categoryIndex],
         size: [
@@ -991,6 +1016,7 @@
       designation,
       institution: schools[index].name,
       quote,
+      approved: false,
     }));
     const faq = questions.map(([question, answer], index) => ({
       id: recordId('FAQ', index),
@@ -1031,7 +1057,7 @@
     ].map(([name, designation, bio], index) => ({ id: recordId('TEAM', index), name, designation, bio }));
     const categories = Object.entries({
       training: trainingCategories,
-      resources: resourceCategories,
+      resources: [...resourceCategories, ...window.K2Brand.resourceCategories],
       jobs: jobCategories,
     }).flatMap(([module, names]) =>
       names.map((name, index) => ({
@@ -1074,49 +1100,7 @@
     const content = [
       {
         id: 'site',
-        heroTitle: 'Empowering Educators. Strengthening Schools. Transforming Education.',
-        heroDescription:
-          'Professional training, educational resources and recruitment solutions designed to help schools and education professionals achieve excellence.',
-        company:
-          'Key2School Solutions is an education consultancy working with school leaders, teachers and education professionals across Pakistan. We bring together professional learning, practical school resources and specialist recruitment. Our team draws on experience in classroom teaching, school leadership, curriculum development and school operations.',
-        mission:
-          'To strengthen education teams through relevant professional development, practical resources and thoughtful recruitment support.',
-        vision:
-          'Schools across Pakistan have the expertise, materials and teams they need to give every learner a strong education.',
-        services: [
-          {
-            title: 'Training and Professional Development',
-            description:
-              'Build confidence in teaching, leadership and school operations through practical programmes shaped around the work educators do every day.',
-          },
-          {
-            title: 'School Resources and Support',
-            description:
-              'Find adaptable materials for planning, assessment and school management, or request a document tailored to your school.',
-          },
-          {
-            title: 'School Recruitment and Jobs',
-            description:
-              'Find education opportunities or work with our team to define a vacancy, assess candidates and plan the next step.',
-          },
-        ],
-        stats: {
-          'Partner Schools': 25,
-          'Teachers Trained': 1240,
-          'Training Programs Delivered': 85,
-          'Successful Job Placements': 180,
-          'Educational Resources': 40,
-        },
-        phone: mockPhone(9000),
-        email: 'hello@example.com',
-        address: 'Professional Learning Centre, Lahore, Pakistan',
-        social: {
-          linkedin: 'https://example.com/?channel=linkedin',
-          facebook: 'https://example.com/?channel=facebook',
-          instagram: 'https://example.com/?channel=instagram',
-        },
-        footer:
-          'Professional learning, school resources and recruitment support for the education community in Pakistan.',
+        ...window.K2Brand.details,
         privacy:
           'This website is an interactive demonstration of Key2School Solutions. Use fictional details when trying a form.\n\nDemo records are stored in the browser to show how information moves between the public site and administration panel. CV uploads retain sample file metadata only. Information entered in a form stays in this browser unless an administrator exports it.\n\nYou can clear the demonstration records by resetting demo data in the administration panel or deleting this site’s storage in your browser.',
         terms:

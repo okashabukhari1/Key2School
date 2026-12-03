@@ -1,8 +1,8 @@
 # Image sources
 
-`logo.webp` was cropped and optimized from the supplied `Key2School Solutions-logo.jpg`. The original JPEG is at the repository root.
+The site and admin use the supplied `Key2School Solutions-logo.jpg` at the repository root, displayed at its original proportions. The favicon is a reduced-size copy on a white canvas.
 
-The five site photographs were generated for the Key2School Solutions demo with OpenAI ImageGen. They depict fictional people and settings in Pakistan.
+The five general site photographs were generated for the Key2School Solutions demo with OpenAI ImageGen. They depict fictional people and settings in Pakistan.
 
 | File | Image prompt subject |
 | --- | --- |
@@ -13,3 +13,16 @@ The five site photographs were generated for the Key2School Solutions demo with 
 | `team.webp` | Five education professionals work together in a modern Lahore office, with mixed Pakistani and business attire and a background of timber and white walls. |
 
 The prompts specify natural editorial DSLR photography with realistic faces and hands, subtle depth of field, fine photographic grain and no added text, logos or watermarks.
+
+## Creative solutions gallery
+
+OpenAI ImageGen generated six illustrative school concepts for the gallery. The scenes depict proposed design ideas in fictional settings. The prompts requested editorial interiors photography with natural daylight, muted teal and ochre, light oak, cream finishes and practical materials.
+
+| File | Image prompt subject |
+| --- | --- |
+| `concept-theme.webp` | A framed classroom board with paper planets and orbit lines in cream, teal and mustard on navy backing. |
+| `concept-display.webp` | A school corridor with three oak cases for student paper collages, geometric art and clay shapes. |
+| `concept-reading.webp` | A school reading corner with low oak shelves, picture books, floor cushions and a window bench. |
+| `concept-event.webp` | A school hall decorated with a fabric arch, folded paper rosettes and bunting for a celebration of student work. |
+| `concept-learning.webp` | A flexible classroom with movable stools, clustered worktables and a wall of learning materials. |
+| `concept-diy.webp` | A tabletop geometry kit with folded paper solids, craft sticks and a handmade tangram tray. |

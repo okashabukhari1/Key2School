@@ -13,43 +13,65 @@
   const name = (store, key) => D.get(store, key)?.name || '—';
   const activeCandidates = () => D.list('candidates').filter((record) => record.status !== 'Archived');
   const stats = [
-    ['Total candidates', 'users', () => activeCandidates().length, 'candidates'],
     [
-      'New CV applications',
+      'Training programmes',
+      'presentation',
+      () => D.list('training').filter((item) => item.status !== 'Archived').length,
+      'training',
+      'training',
+      'programmes',
+    ],
+    [
+      'Training registrations',
+      'calendar-check',
+      () => D.list('registrations').length,
+      'registrations',
+      'training',
+      'registrations',
+    ],
+    [
+      'Educational resources',
+      'book-open',
+      () => D.list('resources').filter((item) => item.status !== 'Archived').length,
+      'resources',
+      'resources',
+      'library',
+    ],
+    ['Resource downloads', 'files', () => D.list('downloads').length, 'downloads', 'resources', 'downloads'],
+    [
+      'Active jobs',
+      'briefcase-business',
+      () => D.list('jobs').filter(D.open).length,
+      'jobs',
+      'jobs',
+      'vacancies',
+    ],
+    [
+      'Candidate applications',
       'inbox',
-      () => activeCandidates().filter((item) => item.status === 'New Application').length,
-      'candidates',
+      () => D.list('applications').length,
+      'applications',
+      'jobs',
+      'applications',
     ],
     [
       'Shortlisted candidates',
       'badge-check',
       () => activeCandidates().filter((item) => item.status === 'Shortlisted').length,
-      'recruitment',
+      'candidates',
+      'jobs',
+      () => (D.allowed('candidates') ? 'candidates' : 'pipeline'),
     ],
-    ['Successful placements', 'handshake', () => D.placements().length, 'recruitment'],
-    ['Active vacancies', 'briefcase-business', () => D.list('jobs').filter(D.open).length, 'jobs'],
+    ['Successful placements', 'handshake', () => D.placements().length, 'placements', 'jobs', 'placements'],
+    ['School inquiries', 'mail', () => D.list('inquiries').length, 'inquiries', 'schools', 'general'],
     [
-      'Partner schools',
-      'building-2',
-      () => D.list('schools').filter((item) => item.status === 'Active').length,
-      'schools',
-    ],
-    ['Active training programs', 'presentation', () => D.list('training').filter(D.open).length, 'training'],
-    ['Training registrations', 'calendar-check', () => D.list('registrations').length, 'registrations'],
-    [
-      'Total resources',
-      'book-open',
-      () => D.list('resources').filter((item) => item.status !== 'Archived').length,
-      'resources',
-    ],
-    ['Resource downloads', 'download', () => D.list('downloads').length, 'resources'],
-    [
-      'Pending inquiries',
-      'mail',
-      () => D.list('inquiries').filter((item) => ['New', 'In Progress'].includes(item.status)).length,
+      'Consultancy requests',
+      'clipboard-list',
+      () => D.list('inquiries').filter((item) => item.type === 'Consultancy').length,
       'inquiries',
+      'schools',
+      'consultancy',
     ],
-    ['Recruitment requests', 'clipboard-list', () => D.list('recruitmentRequests').length, 'inquiries'],
   ];
   const scope = {
     applications: ['jobs', 'candidates', 'recruitment'],
@@ -65,11 +87,32 @@
   const hasScope = (store) => (scope[store] || [store]).some(D.allowed);
   const activityStores = ['applications', 'registrations', 'downloads', 'inquiries', 'audit'];
   const visibleActivity = () => activityStores.filter(hasScope);
-  const visibleReports = () =>
-    Object.entries(reportDefinitions).filter(([key, definition]) =>
-      key === 'activity' ? visibleActivity().length : hasScope(definition.store),
-    );
+  const reportModules = {
+    training: ['programmes', 'registrations', 'attendance'],
+    resources: ['downloads'],
+    jobs: ['applications', 'candidates', 'jobs', 'placements'],
+    schools: ['schools', 'inquiries'],
+    settings: ['activity'],
+  };
+  const visibleReports = (module) =>
+    Object.entries(reportDefinitions).filter(([key, definition]) => {
+      if (module && !reportModules[module]?.includes(key)) return false;
+      return key === 'activity' ? visibleActivity().length : hasScope(definition.store);
+    });
+  const hasReports = (module) => D.allowed('reports') && visibleReports(module).length > 0;
   const reportDefinitions = {
+    programmes: {
+      title: 'Training Programme Report',
+      store: 'training',
+      columns: [
+        ['id', 'Reference'],
+        ['title', 'Programme'],
+        ['date', 'Scheduled'],
+        ['mode', 'Mode'],
+        ['city', 'Location'],
+        ['status', 'Status'],
+      ],
+    },
     applications: {
       title: 'Recruitment Summary Report',
       store: 'applications',
@@ -249,18 +292,20 @@
       .sort((a, b) => String(b.date || b.createdAt).localeCompare(String(a.date || a.createdAt)));
   };
   let charts = [];
-  const palette = [
-    '#087f8c',
-    '#142d4e',
-    '#d4a853',
-    '#54749d',
-    '#749f8c',
-    '#b96f5d',
-    '#5c87a1',
-    '#776091',
-    '#b99b65',
-    '#55a7aa',
-  ];
+  const palette = () => {
+    const css = getComputedStyle(document.documentElement);
+    const token = (name) => css.getPropertyValue(name).trim();
+    return [
+      token('--navy'),
+      token('--gold'),
+      token('--teal'),
+      '#54749d',
+      '#749f8c',
+      '#b96f5d',
+      '#776091',
+      '#b99b65',
+    ];
+  };
   const labelsByDate = (store) => {
     const records = D.list(store);
     return months().map((month) => [
@@ -270,21 +315,8 @@
   };
   const chartsData = () =>
     [
-      ['applications', 'Monthly job applications', 'line', () => labelsByDate('applications')],
-      [
-        'candidates',
-        'Recruitment status distribution',
-        'doughnut',
-        () => group(activeCandidates(), (item) => item.status),
-      ],
+      ['applications', 'Job applications by month', 'line', () => labelsByDate('applications')],
       ['registrations', 'Training registrations by month', 'bar', () => labelsByDate('registrations')],
-      [
-        'registrations',
-        'Most popular training programs',
-        'bar',
-        () => group(D.list('registrations'), (item) => D.get('training', item.trainingId)?.title).slice(0, 5),
-        true,
-      ],
       [
         'downloads',
         'Resource downloads by category',
@@ -293,35 +325,14 @@
         true,
       ],
       [
-        'applications',
-        'Job applications by city',
+        'inquiries',
+        'School inquiries by type',
         'bar',
-        () => group(D.list('applications'), (item) => D.get('jobs', item.jobId)?.city).slice(0, 7),
-      ],
-      [
-        'candidates',
-        'Candidate qualification distribution',
-        'doughnut',
-        () => group(activeCandidates(), (item) => item.qualification).slice(0, 10),
-      ],
-      [
-        'activity',
-        'Monthly platform activity',
-        'line',
-        () =>
-          reportsRows('activity')
-            .slice(-6)
-            .map((row) => [
-              row.month,
-              visibleActivity()
-                .filter((store) => store !== 'audit')
-                .reduce((total, store) => total + row[store], 0),
-            ]),
+        () => group(D.list('inquiries'), (item) => item.type),
+        true,
       ],
     ]
-      .filter(([scope]) =>
-        scope === 'activity' ? visibleActivity().some((store) => store !== 'audit') : hasScope(scope),
-      )
+      .filter(([scope]) => hasScope(scope))
       .map(([, title, type, getData, horizontal]) => [title, type, getData(), horizontal]);
   const chartMarkup = (series) =>
     `<div class="chart-grid">${series.map(([title], index) => `<section class="panel chart"><h3>${e(title)}</h3><div class="chart-box"><canvas id="chart-${index}" role="img" aria-label="${e(title)}"></canvas></div><details><summary>View data</summary><div id="chart-values-${index}"></div></details></section>`).join('')}</div>`;
@@ -329,8 +340,10 @@
     charts.forEach((chart) => chart.destroy());
     charts = [];
   };
-  function draw(series) {
+  function draw(series, animate = false) {
     clearCharts();
+    const colours = palette();
+    const duration = animate && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 320 : 0;
     series.forEach(([title, type, points, horizontal], index) => {
       const canvas = document.getElementById('chart-' + index);
       if (!canvas) return;
@@ -357,8 +370,8 @@
             datasets: [
               {
                 data: points.map(([, count]) => count),
-                borderColor: type === 'line' ? palette[0] : undefined,
-                backgroundColor: doughnut ? palette : type === 'line' ? '#087f8c30' : palette[0],
+                borderColor: type === 'line' ? colours[0] : undefined,
+                backgroundColor: doughnut ? colours : type === 'line' ? '#087f8c30' : colours[0],
                 borderWidth: type === 'line' ? 2 : 0,
                 tension: 0.29,
                 fill: type === 'line',
@@ -369,7 +382,7 @@
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            animation: false,
+            animation: duration ? { duration } : false,
             indexAxis: horizontal ? 'y' : 'x',
             plugins: {
               legend: { display: doughnut, position: 'bottom', labels: { boxWidth: 8, font: { size: 10 } } },
@@ -405,13 +418,30 @@
       );
     });
   }
+  function animateMetrics() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const nodes = [...document.querySelectorAll('[data-metric-value]')];
+    if (!nodes.length) return;
+    const format = new Intl.NumberFormat('en-PK');
+    const started = performance.now();
+    const drawFrame = (now) => {
+      const progress = Math.min(1, Math.max(0, (now - started) / 480));
+      const fraction = 1 - (1 - progress) ** 3;
+      nodes.forEach((node) => {
+        node.textContent = format.format(Math.round(Number(node.dataset.metricValue) * fraction));
+      });
+      if (progress < 1 && nodes[0].isConnected) requestAnimationFrame(drawFrame);
+    };
+    requestAnimationFrame(drawFrame);
+  }
   function dashboard() {
     const metricCards = stats
-      .filter(([, , , route]) => D.allowed(route))
-      .map(
-        ([label, glyph, value, route]) =>
-          `<article class="metric"><div class="metric-top"><span>${e(label)}</span><div class="card-icon">${icon(glyph, 17)}</div></div><strong>${value().toLocaleString('en-PK')}</strong>${U.link(route, 'View records', 'link', 'arrow-up-right', {}, 'admin')}</article>`,
-      )
+      .filter(([, , , store]) => hasScope(store))
+      .map(([label, glyph, calculate, , route, destination]) => {
+        const value = calculate();
+        const tab = typeof destination === 'function' ? destination() : destination;
+        return `<article class="metric"><div class="metric-top"><span>${e(label)}</span><div class="card-icon">${icon(glyph, 17)}</div></div><strong><span class="metric-accessible-value">${value.toLocaleString('en-PK')}</span><span data-metric-value="${value}" aria-hidden="true">${value.toLocaleString('en-PK')}</span></strong>${U.link(route, 'View records', 'link', '', { tab }, 'admin')}</article>`;
+      })
       .join('');
     const recent = [];
     const recentSection = (title, fields, records) =>
@@ -471,17 +501,17 @@
       );
     }
     const series = chartsData();
-    return `<div class="notice workspace-notice">${icon('shield-check', 18)} This workspace uses fictional records. Admin access and notifications are simulated.</div>${metricCards ? `<div class="metric-grid">${metricCards}</div>` : ''}${series.length ? `<div class="admin-section-title"><h2>Activity and performance</h2>${D.allowed('reports') ? U.link('reports', 'Open reports', 'button secondary', 'arrow-right', {}, 'admin') : ''}</div>${chartMarkup(series)}` : ''}${recent.length ? `<div class="admin-section-title"><h2>Recent activity</h2></div><div class="dashboard-recent">${recent.join('')}</div>` : ''}${!recent.length && !series.length ? U.empty('Your demo workspace is ready', 'Use the sidebar to open your assigned modules.', 'layout-dashboard') : ''}`;
+    return `<div class="notice workspace-notice">${icon('shield-check', 18)} This workspace uses fictional records. Admin access and notifications are simulated.</div>${metricCards ? `<div class="metric-grid">${metricCards}</div>` : ''}${series.length ? `<div class="admin-section-title"><h2>Activity and performance</h2></div>${chartMarkup(series)}` : ''}${recent.length ? `<div class="admin-section-title"><h2>Recent activity</h2></div><div class="dashboard-recent">${recent.join('')}</div>` : ''}${!recent.length && !series.length ? U.empty('Your demo workspace is ready', 'Use the sidebar to open your assigned modules.', 'layout-dashboard') : ''}`;
   }
-  function reports() {
-    const choices = visibleReports().map(([value, item]) => ({ value, label: item.title }));
+  function reports(module, selected) {
+    const choices = visibleReports(module).map(([value, item]) => ({ value, label: item.title }));
     if (!choices.length)
       return U.empty(
         'No reports available',
         'This account needs access to an underlying module to run its reports.',
         'file-text',
       );
-    return `<section class="panel"><form id="report-filters" class="report-filters">${U.field({ name: 'report', label: 'Report', required: true, options: choices }, { report: choices[0].value })}${U.field({ name: 'from', label: 'From', type: 'date' })}${U.field({ name: 'to', label: 'To', type: 'date' })}<button type="submit" class="button primary">Run report</button></form><div id="report-output"></div></section>`;
+    return `<section class="panel"><form id="report-filters" class="report-filters" data-module="${e(module)}">${U.field({ name: 'report', label: 'Report', required: true, options: choices }, { report: choices.some((choice) => choice.value === selected) ? selected : choices[0].value })}${U.field({ name: 'from', label: 'From', type: 'date' })}${U.field({ name: 'to', label: 'To', type: 'date' })}<button type="submit" class="button primary">Run report</button></form><div id="report-output"></div></section>`;
   }
   let active;
   function update() {
@@ -489,7 +519,8 @@
     if (!form) return;
     const { report, from, to } = U.values(form);
     if (from && to && from > to) return U.toast('Choose an end date on or after the start date.', true);
-    const definition = visibleReports().find(([key]) => key === report)?.[1];
+    const module = form.dataset.module;
+    const definition = visibleReports(module).find(([key]) => key === report)?.[1];
     if (!definition) return U.toast('Select a report available to this account.', true);
     const fields =
       report === 'activity'
@@ -499,20 +530,32 @@
         : definition.columns;
     active = {
       key: report,
+      module,
       title: definition.title,
       columns: columns(fields),
       rows: reportsRows(report, from, to),
     };
     document.getElementById('report-output').innerHTML =
-      `<div class="admin-section-title"><div><h2>${e(active.title)}</h2><p>${active.rows.length} records ${from || to ? ' · ' + e(U.formatDate(from, true)) + ' to ' + e(U.formatDate(to, true)) : ''}</p></div><div class="actions">${btn('Export CSV', 'report-export', 'button secondary', 'download')}${btn('Print', 'report-print', 'button secondary', 'printer')}</div></div>${U.table(active.columns, active.rows, active.title)}`;
+      `<div class="admin-section-title"><div><h2>${e(active.title)}</h2><p>${active.rows.length} records ${from || to ? ' · ' + e(U.formatDate(from, true)) + ' to ' + e(U.formatDate(to, true)) : ''}</p></div><div class="actions">${btn('Export CSV', 'report-export', 'button secondary', 'file-text')}${btn('Print', 'report-print', 'button secondary', 'printer')}</div></div>${U.table(active.columns, active.rows, active.title)}`;
     U.refreshIcons();
   }
   function handle(action) {
-    const permitted = active && D.allowed('reports') && visibleReports().some(([key]) => key === active.key);
+    const permitted =
+      active && D.allowed('reports') && visibleReports(active.module).some(([key]) => key === active.key);
     if (action === 'report-export' && permitted) U.csv(active.title, active.columns, active.rows);
     else if (action === 'report-print' && permitted) U.printTable(active.title, active.columns, active.rows);
     else return false;
     return true;
   }
-  window.K2Reports = Object.freeze({ dashboard, reports, chartsData, draw, clearCharts, update, handle });
+  window.K2Reports = Object.freeze({
+    dashboard,
+    reports,
+    hasReports,
+    animateMetrics,
+    chartsData,
+    draw,
+    clearCharts,
+    update,
+    handle,
+  });
 })();

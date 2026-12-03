@@ -2,7 +2,9 @@
   @page {
     margin: 13mm;
   }
-  body {
+  body,
+  body:has(dialog[open]) {
+    overflow: visible;
     background: var(--white);
     color: var(--print-ink);
     font-size: 10pt;
@@ -14,9 +16,9 @@
   .admin-filters,
   .report-filters,
   .candidate-toolbar,
-  .header,
-  .topbar,
-  .footer,
+  .editorial-header,
+  .editorial-footer,
+  .editorial-top,
   .toast,
   .skip-link,
   .actions,
@@ -81,6 +83,9 @@
     margin: 0;
     width: 100%;
     max-height: none;
+    height: auto;
+    inset: auto;
+    transform: none;
     overflow: visible;
   }
   .print-dialog dialog::backdrop {

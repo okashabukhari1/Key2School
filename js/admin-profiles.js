@@ -41,7 +41,7 @@
       (canEdit && entry.status !== 'Archived'
         ? btn('Archive', 'record-status', 'button secondary', 'archive', { ...data, status: 'Archived' })
         : '') +
-      btn('Print profile', 'records-print', 'button secondary', 'printer');
+      btn('Print profile', 'print-dialog', 'button secondary', 'printer');
     const vacancyApps = D.list('applications').filter((item) => item.candidateId === id);
     const applicationColumns = rowColumns([
       ['Reference', (item) => item.id],
@@ -98,6 +98,12 @@
       ]) + (entry.cover ? `<p>${e(entry.cover)}</p>` : ''),
     )}${section('Application history', applicationTable)}${section('Mock CV', entry.cv ? `<p>Fictional PDF metadata · ${e(Math.round((entry.cv.size || 0) / 1024))} KB</p>${btn('Preview example CV', 'candidate-cv', 'button secondary', 'file-text')}` : '<p>No sample CV metadata is attached.</p>')}${section('Recruiter notes', notes(entry.notes), canEdit ? btn('Add note', 'candidate-note', 'button secondary small', 'plus', { id }) : '')}${section('Interview schedule', interviews ? `<ul>${interviews}</ul>` : '<p>No interviews scheduled.</p>', canMove ? btn('Schedule', 'candidate-interview', 'button secondary small', 'calendar-days', { id }) : '')}${section('School referrals', concerns ? `<ul>${concerns}</ul>` : '<p>No referrals recorded.</p>', canMove ? btn('Add referral', 'candidate-referral', 'button secondary small', 'plus', { id }) : '')}${section('Status history', history(entry.history))}${section('Activity timeline', eventList)}</div>`;
   }
+  function openCandidate(id) {
+    if (!D.allowed('candidates') && !D.allowed('recruitment')) return;
+    const record = D.get('candidates', id);
+    if (!record) return U.toast('This candidate is no longer available.', true);
+    U.dialog('Candidate record', candidate(id), true, 'drawer');
+  }
   let pipelineView = 'board';
   let pipelineQuery = '';
   function pipeline() {
@@ -120,7 +126,7 @@
         [
           {
             label: 'Candidate',
-            html: (entry) => adminLink('candidate-details', entry.name, 'link', '', { id: entry.id }),
+            html: (entry) => adminLink('jobs', entry.name, 'link', '', { tab: 'pipeline', id: entry.id }),
           },
           { label: 'Position', value: (entry) => entry.position },
           { label: 'City', value: (entry) => entry.city },
@@ -138,7 +144,7 @@
       output.innerHTML = `<div class="kanban" role="region" aria-label="Recruitment board" tabindex="0">${C.stages
         .map((stage) => {
           const group = records.filter((entry) => entry.status === stage);
-          return `<section class="lane" data-stage="${e(stage)}"><header><h3>${e(stage)}</h3>${badge(group.length)}</header>${group.length ? group.map((entry) => `<article class="kanban-card" draggable="true" data-candidate="${e(entry.id)}">${adminLink('candidate-details', entry.name, 'link', '', { id: entry.id })}<p>${e(entry.position)} · ${e(entry.city)}</p>${btn('Move', 'candidate-stage', 'button secondary small', '', { id: entry.id })}</article>`).join('') : '<p class="lane-empty">Drop a candidate here.</p>'}</section>`;
+          return `<section class="lane" data-stage="${e(stage)}"><header><h3>${e(stage)}</h3>${badge(group.length)}</header>${group.length ? group.map((entry) => `<article class="kanban-card" draggable="true" data-candidate="${e(entry.id)}">${adminLink('jobs', entry.name, 'link', '', { tab: 'pipeline', id: entry.id })}<p>${e(entry.position)} · ${e(entry.city)}</p>${btn('Move', 'candidate-stage', 'button secondary small', '', { id: entry.id })}</article>`).join('') : '<p class="lane-empty">Drop a candidate here.</p>'}</section>`;
         })
         .join('')}</div>`;
     U.refreshIcons();
@@ -170,6 +176,17 @@
         D.moveCandidate(id, lane.dataset.stage)
           .then(() => {
             updatePipeline();
+            const moved = [...document.querySelectorAll('[data-candidate]')].find(
+              (card) => card.dataset.candidate === id,
+            );
+            if (moved && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+              moved.animate(
+                [
+                  { opacity: 0.6, transform: 'translateY(5px)' },
+                  { opacity: 1, transform: 'none' },
+                ],
+                { duration: 200, easing: 'ease-out' },
+              );
             U.toast('Recruitment stage updated.');
           })
           .catch((error) => U.toast(error.message, true));
@@ -326,10 +343,19 @@
           ['Experience', record.experience],
           ['Employment', record.employmentType || record.typeEmployment],
           ['Topic', record.subject],
+          ['Requested service', record.service],
           ['Participants', record.participants],
           ['Preferred date', record.preferredDate],
           ['Preferred mode', record.mode],
           ['Resource category', record.category],
+          [
+            'Resource request type',
+            record.kind === 'physical'
+              ? 'Physical toolkit'
+              : record.kind === 'digital'
+                ? 'Digital teaching resource'
+                : '',
+          ],
           ['File format', record.format],
           ['Joining date', record.joiningDate],
         ]) +
@@ -370,21 +396,22 @@
     const record = D.get(name, id);
     if (!record) return U.toast('This record is unavailable.', true);
     const data = { store: name, id };
-    const related = (page, label, values) =>
-      adminLink(page, label, 'button secondary small', 'arrow-up-right', values);
+    const related = (page, label, values) => adminLink(page, label, 'button secondary small', '', values);
     let actions = def.fields ? btn('Edit', 'record-edit', 'button primary small', 'pencil', data) : '';
     if (name === 'jobs' && (D.allowed('jobs') || D.allowed('candidates')))
       actions += related('jobs', 'View applications', { tab: 'applications', jobId: id });
     if (name === 'training' && D.allowed('registrations'))
-      actions += related('registrations', 'View participants', { trainingId: id });
+      actions += related('training', 'View participants', { tab: 'registrations', trainingId: id });
     if (name === 'recruitmentRequests' && record.inquiryId)
-      actions += btn('Open inbox record', 'record-view', 'button secondary small', 'inbox', {
+      actions += btn('Update request', 'record-edit', 'button secondary small', 'inbox', {
         store: 'inquiries',
         id: record.inquiryId,
       });
     if (def.publish) {
       if (D.publicRecord(record))
-        actions += link(def.preview, 'Public page', 'button secondary small', 'arrow-up-right', { id });
+        actions += link(def.preview, 'Public page', 'button secondary small', '', {
+          [def.previewKey]: id,
+        });
       actions += btn(
         D.publicRecord(record) ? 'Unpublish' : 'Publish',
         'record-status',
@@ -412,6 +439,7 @@
       record.title || record.name || record.subject || def.singular,
       `<div class="prose">${overview(name, record)}</div><hr><div class="actions">${actions}</div>`,
       true,
+      'drawer',
     );
   }
   async function mutation(action, target) {
@@ -491,6 +519,7 @@
   }
   window.K2AdminProfiles = Object.freeze({
     candidate,
+    openCandidate,
     pipeline,
     updatePipeline,
     pipelineFilter,

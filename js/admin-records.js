@@ -33,6 +33,7 @@
     if (key === 'job') return selectLabel('jobs', record.jobId, 'title');
     if (key === 'role') return selectLabel('roles', record.roleId);
     if (key === 'resource') return selectLabel('resources', record.resourceId, 'title');
+    if (key === 'approved') return record.approved === true ? 'Approved' : 'Demo only';
     if (key === 'seats') return D.seats(record.id);
     if (key === 'applicationCount')
       return D.list('applications').filter((item) => item.jobId === record.id).length;
@@ -43,6 +44,7 @@
   const ownerPage = {
     trainers: 'training',
     registrations: 'registrations',
+    attendance: 'registrations',
     downloads: 'resources',
     applications: 'jobs',
     recruitmentRequests: 'inquiries',
@@ -54,35 +56,55 @@
     newsletter: 'inquiries',
   };
   const writable = (name) => D.allowed(ownerPage[name] || name);
-  const allowed = (name) =>
-    name === 'applications'
-      ? D.allowed('jobs') || D.allowed('candidates') || D.allowed('recruitment')
-      : writable(name);
+  const canRecruit = () => D.allowed('candidates') || D.allowed('recruitment');
+  const allowed = (name) => {
+    if (name === 'applications') return D.allowed('jobs') || canRecruit();
+    if (name === 'interviews' || name === 'placements') return canRecruit();
+    return writable(name);
+  };
+  const collection = (name) => (name === 'attendance' ? 'registrations' : name);
+  function sourceRows(name) {
+    if (name === 'placements') return D.placements();
+    if (name === 'interviews') {
+      const applications = new Map(D.list('applications').map((record) => [record.id, record]));
+      return D.list('candidates').flatMap((record) =>
+        (record.interviews || []).map((interview) => ({
+          ...interview,
+          candidateId: record.id,
+          jobId: applications.get(interview.applicationId)?.jobId || '',
+        })),
+      );
+    }
+    return D.list(collection(name));
+  }
   const status = (value) => badge(value, badgeTone(value));
   function recordActions(name, record) {
     let actions = '';
     const data = { store: name, id: record.id };
-    if (name === 'candidates')
-      actions += link('candidate-details', 'Open', 'button secondary small', '', { id: record.id }, 'admin');
-    else if (name === 'applications' && (D.allowed('candidates') || D.allowed('recruitment')))
-      actions += link(
-        'candidate-details',
-        'Candidate',
-        'button secondary small',
-        '',
-        { id: record.candidateId },
-        'admin',
-      );
-    if (Schema.definitions[name].fields || ['schools', 'inquiries', 'recruitmentRequests'].includes(name)) {
-      actions += `<details class="row-actions"><summary aria-label="${e('Actions for ' + (record.title || record.name || record.id))}">${icon('ellipsis', 19)}</summary><div>${btn('Record details', 'record-view', 'button secondary small', 'eye', data)}${Schema.definitions[name].fields ? btn('Edit', 'record-edit', 'button secondary small', 'pencil', data) : ''}</div></details>`;
+    if (['candidates', 'applications', 'interviews', 'placements'].includes(name) && canRecruit()) {
+      const id = name === 'candidates' ? record.id : record.candidateId;
+      const tab = name === 'candidates' ? 'candidates' : name;
+      actions += link('jobs', 'View candidate', 'button secondary small', 'eye', { tab, id }, 'admin');
+    }
+    if (name === 'attendance')
+      actions += btn('Mark attendance', 'record-edit', 'button secondary small', 'pencil', data);
+    else if (!['interviews', 'placements'].includes(name) && !(name === 'applications' && canRecruit())) {
+      const details = btn('View', 'record-view', 'button secondary small', 'eye', data);
+      const edit = Schema.definitions[name].fields
+        ? btn('Edit', 'record-edit', 'button secondary small', 'pencil', data)
+        : '';
+      actions += details + edit;
     }
     return actions ? `<div class="actions">${actions}</div>` : '—';
   }
-  function mount(name, initial = {}) {
+  function mount(name, initial = {}, options = {}) {
     const def = Schema.definitions[name];
     if (!allowed(name)) return K2Public.errorPage('403');
     state = {
       name,
+      title: options.title || def.title,
+      predicate: options.predicate || (() => true),
+      module: options.module,
       page: 1,
       size: 12,
       query: '',
@@ -94,33 +116,36 @@
       rows: [],
       columns: [],
     };
-    const listing = D.list(name);
-    const filterSpecs = (def.filters || []).map((key) => {
-      const values = [...new Set(listing.map((record) => fieldValue(name, record, key)).filter(Boolean))];
-      const options = values
-        .map((value) => ({
-          value,
-          label: refs[key] ? selectLabel(...[refs[key][0], value, refs[key][1]]) : value,
-        }))
-        .sort((a, b) => String(a.label).localeCompare(b.label, undefined, { numeric: true }));
-      if (initial[key] && !options.some((item) => item.value === initial[key]))
-        options.push({
-          value: initial[key],
-          label: refs[key] ? selectLabel(refs[key][0], initial[key], refs[key][1]) : initial[key],
-        });
-      return { name: key, label: Schema.filterLabels[key] || key, options };
-    });
+    const listing = sourceRows(name).filter(state.predicate);
+    const filterSpecs = (def.filters || [])
+      .filter((key) => !options.hiddenFilters?.includes(key))
+      .map((key) => {
+        const values = [...new Set(listing.map((record) => fieldValue(name, record, key)).filter(Boolean))];
+        const options = values
+          .map((value) => ({
+            value,
+            label: refs[key] ? selectLabel(...[refs[key][0], value, refs[key][1]]) : value,
+          }))
+          .sort((a, b) => String(a.label).localeCompare(b.label, undefined, { numeric: true }));
+        if (initial[key] && !options.some((item) => item.value === initial[key]))
+          options.push({
+            value: initial[key],
+            label: refs[key] ? selectLabel(refs[key][0], initial[key], refs[key][1]) : initial[key],
+          });
+        return { name: key, label: Schema.filterLabels[key] || key, options };
+      });
     const initialSort =
+      (['interviews', 'placements'].includes(name) ? 'date' : '') ||
       def.columns.find(([key]) => key === 'createdAt')?.[0] ||
       def.columns.find(([key]) => ['date', 'name', 'title'].includes(key))?.[0] ||
       def.columns[0][0];
     state.sort = initialSort;
-    state.order = initialSort === 'createdAt' ? -1 : 1;
+    state.order = initialSort === 'createdAt' || ['interviews', 'placements'].includes(name) ? -1 : 1;
     const add =
       def.fields && !def.restricted && writable(name)
         ? btn('Add ' + def.singular, 'record-edit', 'button primary', 'plus', { store: name })
         : '';
-    return `<section class="panel admin-record-panel"><div class="admin-section-title"><div><h2>${e(def.title)}</h2><p id="admin-count" role="status"></p></div><div class="actions">${add}${btn('Export CSV', 'records-export', 'button secondary', 'download')}${btn('Print', 'records-print', 'button secondary', 'printer')}</div></div><form id="admin-record-filters" class="admin-filters">${U.field({ name: 'q', label: 'Search records', type: 'search', placeholder: 'Search by name, title or reference' })}${filterSpecs.map((spec) => U.field(spec, initial)).join('')}${U.field({ name: 'sort', label: 'Sort by', options: def.columns.map(([value, label]) => ({ value, label })) }, { sort: initialSort })}${U.field(
+    return `<section class="panel admin-record-panel" data-record-table="${e(name)}"><div class="admin-section-title"><div><h2>${e(state.title)}</h2><p id="admin-count" role="status"></p></div><div class="actions">${options.links || ''}${add}${btn('Export CSV', 'records-export', 'button secondary', 'file-text')}${btn('Print', 'records-print', 'button secondary', 'printer')}</div></div><form id="admin-record-filters" class="admin-filters">${U.field({ name: 'q', label: 'Search records', type: 'search', placeholder: 'Search by name, title or reference' })}${filterSpecs.map((spec) => U.field(spec, initial)).join('')}${U.field({ name: 'sort', label: 'Sort by', options: def.columns.map(([value, label]) => ({ value, label })) }, { sort: initialSort })}${U.field(
       {
         name: 'order',
         label: 'Order',
@@ -130,7 +155,7 @@
         ],
       },
       { order: state.order },
-    )}<div class="actions"><button type="submit" class="button primary">Apply</button>${btn('Clear', 'records-clear', 'button secondary')}</div></form>${name === 'candidates' ? `<div class="candidate-toolbar"><details><summary>Visible columns</summary><div class="column-picker">${def.columns.map(([key, label]) => `<label><input type="checkbox" data-column="${key}" checked> ${e(label)}</label>`).join('')}</div></details><div class="actions"><output id="selected-count">0 selected</output>${btn('Export selected', 'bulk-export', 'button secondary small', 'download')}${btn('Change stage', 'bulk-stage', 'button secondary small', 'kanban')}</div></div>` : ''}<div id="admin-records-output"></div></section>`;
+    )}<div class="actions"><button type="submit" class="button primary">Apply</button>${btn('Clear', 'records-clear', 'button secondary')}</div></form>${name === 'candidates' ? `<div class="candidate-toolbar"><details><summary>Visible columns</summary><div class="column-picker">${def.columns.map(([key, label]) => `<label><input type="checkbox" data-column="${key}" checked> ${e(label)}</label>`).join('')}</div></details><div class="actions"><output id="selected-count">0 selected</output>${btn('Export selected', 'bulk-export', 'button secondary small', 'file-text')}${btn('Change stage', 'bulk-stage', 'button secondary small', 'kanban')}</div></div>` : ''}<p class="admin-scroll-tip">Scroll the table to view more columns.</p><div id="admin-records-output"></div></section>`;
   }
   function update() {
     const output = document.getElementById('admin-records-output');
@@ -138,7 +163,7 @@
     const { name, filters, query, sort, order } = state;
     const def = Schema.definitions[name];
     const filterList = Object.entries(filters).filter(([, value]) => value);
-    const all = D.list(name);
+    const all = sourceRows(name).filter(state.predicate);
     state.rows = all
       .filter((entry) => {
         const search = [
@@ -187,7 +212,7 @@
         ? `<label class="select-page"><input type="checkbox" data-select-page ${listing.every((record) => state.selection.has(record.id)) ? 'checked' : ''}> Select page</label>`
         : '';
     output.innerHTML =
-      selectAll + U.table(columns, listing, def.title) + U.pagination(state.page, pages, state.rows.length);
+      selectAll + U.table(columns, listing, state.title) + U.pagination(state.page, pages, state.rows.length);
     document.getElementById('admin-count').textContent =
       state.rows.length + (state.rows.length === 1 ? ' record' : ' records');
     const selection = document.getElementById('selected-count');
@@ -230,10 +255,15 @@
   function editor(name, id) {
     const def = Schema.definitions[name];
     if (!def?.fields || !writable(name)) return;
-    const record = id ? D.get(name, id) : {};
+    const record = id ? D.get(collection(name), id) : {};
     if (!record) return U.toast('This record is no longer available.', true);
     const fields = def.fields();
     const prefill = { ...record };
+    if (name === 'categories' && state?.module) {
+      const moduleField = fields.find((spec) => spec.name === 'module');
+      moduleField.options = moduleField.options.filter((option) => option.value === state.module);
+      prefill.module = state.module;
+    }
     fields
       .filter((spec) => spec.array)
       .forEach((spec) => {
@@ -243,12 +273,13 @@
       });
     const role =
       name === 'roles'
-        ? `<div class="full"><h3>Module access</h3><p>Module access is simulated in this browser.</p><div class="column-picker">${K2Admin.navigation.map(([module, label]) => `<label><input type="checkbox" value="${module}" data-permission ${record.modules?.includes('*') || record.modules?.includes(module) ? 'checked' : ''} ${record.modules?.includes('*') ? 'disabled' : ''}> ${e(label)}</label>`).join('')}</div></div>`
+        ? `<div class="full"><h3>Module access</h3><p>Module access is simulated in this browser.</p><div class="column-picker">${K2Admin.permissions.map(([module, label]) => `<label><input type="checkbox" value="${module}" data-permission ${record.modules?.includes('*') || record.modules?.includes(module) ? 'checked' : ''} ${record.modules?.includes('*') ? 'disabled' : ''}> ${e(label)}</label>`).join('')}</div></div>`
         : '';
     U.dialog(
-      id ? 'Edit ' + def.singular : 'Add ' + def.singular,
+      name === 'attendance' ? 'Mark attendance' : id ? 'Edit ' + def.singular : 'Add ' + def.singular,
       `<form class="form-grid" data-admin-form="record" data-store="${e(name)}" data-id="${e(id || '')}" novalidate><div class="notice danger full" data-form-error hidden role="alert"></div>${fields.map((spec) => U.field(spec, prefill)).join('')}${role}<div class="actions full"><button type="submit" class="button primary">Save changes</button></div></form>`,
       true,
+      'drawer',
     );
   }
   async function save(form) {
@@ -289,6 +320,7 @@
         cv: null,
       });
     }
+    if (name === 'testimonials') data.approved = Boolean(data.approved);
     if (name === 'resources') {
       data.size = K2Config.sampleSize[data.format];
       if (!id) data.downloads = 0;
@@ -300,7 +332,7 @@
       !data.modules.includes('users')
     )
       throw new Error('Switch roles before removing your own access to user management.');
-    await D.save(name, data, id);
+    await D.save(collection(name), data, id);
   }
   const exportSelection = () => {
     const records = D.list('candidates').filter((record) => state.selection.has(record.id));
@@ -322,10 +354,11 @@
   }
   function handle(action, target) {
     if (action === 'record-edit') editor(target.dataset.store, target.dataset.id);
-    else if (action === 'records-export' && state) U.csv(state.name, state.columns, state.rows);
+    else if (action === 'records-export' && state && allowed(state.name))
+      U.csv(state.name, state.columns, state.rows);
     else if (action === 'records-print') {
-      if (state && document.getElementById('admin-records-output'))
-        U.printTable(Schema.definitions[state.name].title, state.columns, state.rows);
+      if (state && allowed(state.name) && document.getElementById('admin-records-output'))
+        U.printTable(state.title, state.columns, state.rows);
       else window.print();
     } else if (action === 'bulk-export') exportSelection();
     else if (action === 'bulk-stage') bulkStage();

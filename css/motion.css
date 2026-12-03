@@ -1,0 +1,96 @@
+:root {
+  --motion-distance: 16px;
+}
+html {
+  scroll-padding-top: 100px;
+}
+
+.fade-up {
+  --reveal-from: translateY(var(--motion-distance));
+}
+.fade-left {
+  --reveal-from: translateX(var(--motion-distance));
+}
+.fade-right {
+  --reveal-from: translateX(calc(-1 * var(--motion-distance)));
+}
+.scale-in {
+  --reveal-from: scale(0.975);
+}
+
+.motion-pending {
+  opacity: 0;
+  transform: var(--reveal-from, none);
+}
+
+.motion-pending:focus-within {
+  opacity: 1;
+  transform: none;
+}
+
+.motion-visible {
+  animation: section-reveal 610ms ease both;
+}
+
+.motion-visible.stagger-reveal > * {
+  animation: section-reveal 580ms ease both;
+  --reveal-from: translateY(var(--motion-distance));
+}
+
+.motion-visible.stagger-reveal > :nth-child(2n) {
+  animation-delay: 90ms;
+}
+.motion-visible.stagger-reveal > :nth-child(3n) {
+  animation-delay: 180ms;
+}
+.motion-visible.image-reveal {
+  animation-name: section-image-reveal;
+}
+.motion-visible.line-reveal {
+  animation-name: section-line-reveal;
+  transform-origin: left;
+}
+
+@keyframes section-reveal {
+  from {
+    opacity: 0;
+    transform: var(--reveal-from, none);
+  }
+}
+@keyframes section-image-reveal {
+  from {
+    opacity: 0;
+    clip-path: inset(0 8% 0 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0);
+  }
+}
+@keyframes section-line-reveal {
+  from {
+    opacity: 0;
+    transform: scaleX(0.25);
+  }
+}
+
+@media (max-width: 600px) {
+  :root {
+    --motion-distance: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+  .motion-pending {
+    opacity: 1;
+    transform: none;
+  }
+}

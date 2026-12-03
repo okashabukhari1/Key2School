@@ -8,28 +8,32 @@
   const local = location.protocol === 'file:';
   const params = new URLSearchParams(location.search);
   const url = (page, values = {}, area = 'public') => {
+    const route = K2Routes.resolve(page, values, area);
     const search = new URLSearchParams();
-    if (local) search.set(area === 'admin' ? 'admin' : 'view', page);
-    for (const [key, value] of Object.entries(values))
-      if (value != null && value !== '') search.set(key, value);
-    const path = local ? 'index.html' : (area === 'admin' ? 'admin/' : '') + page + '.html';
-    return base + path + (search.size ? '?' + search : '');
+    if (local) search.set(area === 'admin' ? 'admin' : 'view', route.page);
+    for (const [key, value] of Object.entries(route.values))
+      if (value != null && value !== '' && !['admin', 'view'].includes(key)) search.set(key, value);
+    const path = local ? 'index.html' : (area === 'admin' ? 'admin/' : '') + route.page + '.html';
+    return base + path + (search.size ? '?' + search : '') + (route.hash ? '#' + route.hash : '');
   };
   const asset = (path) => base + path;
   const image = (name, alt, hero = false) => {
     const key = C.images.includes(name) ? name : 'workshop';
-    return `<img src="${asset('assets/images/' + key + '.webp')}" alt="${e(alt)}" ${hero ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}>`;
+    const [width, height] = C.imageDimensions[key] || [960, 720];
+    return `<img src="${asset('assets/images/' + key + '.webp')}" alt="${e(alt)}" width="${width}" height="${height}" ${hero ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}>`;
   };
+  const galleryImage = (entry) =>
+    /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(entry.photo || '')
+      ? `<img src="${e(entry.photo)}" alt="${e(entry.alt || entry.title)}" width="${Number(entry.width) || 1000}" height="${Number(entry.height) || 750}" loading="lazy" decoding="async">`
+      : image(entry.image, entry.alt || entry.title);
   const icons = new Set([
-    'arrow-right',
-    'arrow-up-right',
-    'arrow-left',
-    'arrow-down',
+    'message-circle',
+    'images',
+    'image',
+    'lightbulb',
+    'palette',
     'menu',
     'x',
-    'chevron-down',
-    'chevron-right',
-    'chevron-left',
     'graduation-cap',
     'book-open',
     'briefcase-business',
@@ -38,7 +42,6 @@
     'map-pin',
     'clock',
     'calendar-days',
-    'download',
     'search',
     'list',
     'grid-2x2',
@@ -60,7 +63,6 @@
     'scroll-text',
     'settings',
     'bell',
-    'log-out',
     'plus',
     'printer',
     'pencil',
@@ -69,7 +71,6 @@
     'copy',
     'ellipsis',
     'file-text',
-    'external-link',
     'linkedin',
     'facebook',
     'instagram',
@@ -81,7 +82,6 @@
     'user-round',
     'clipboard-list',
     'eye',
-    'send',
     'command',
     'circle-dollar-sign',
     'calendar-check',
@@ -101,7 +101,7 @@
       .join(' ')}>${glyph ? icon(glyph) : ''}${e(label)}</button>`;
   const badge = (label, tone = '') => `<span class="badge ${e(tone)}">${e(label)}</span>`;
   const logo = (area = 'public') =>
-    `<a class="brand" href="${e(url(area === 'admin' ? 'dashboard' : 'index', {}, area))}" aria-label="${e(C.brand)} ${area === 'admin' ? 'workspace' : 'home'}"><img src="${e(asset(C.logo))}" alt="" width="44" height="44"><span><b>${e(C.brand)}</b><small>${e(area === 'admin' ? 'ADMIN WORKSPACE' : C.descriptor)}</small></span></a>`;
+    `<a class="brand official-brand" href="${e(url(area === 'admin' ? 'dashboard' : 'index', {}, area))}" aria-label="${e(C.brand)} ${area === 'admin' ? 'workspace' : 'home'}"><img src="${e(asset(C.logo))}" alt="" width="763" height="571">${area === 'admin' ? '<span><b>Key2School</b><small>ADMIN WORKSPACE</small></span>' : ''}</a>`;
   const empty = (
     title = 'No matching records',
     message = 'Try changing the search or filters.',
@@ -122,7 +122,7 @@
   const heading = (label, desc, actions = '') =>
     `<div class="section-heading"><div><h2>${e(label)}</h2>${desc ? `<p>${e(desc)}</p>` : ''}</div>${actions}</div>`;
   const intro = (title, desc, parent, extra = '') =>
-    `<section class="page-intro"><div class="shell"><nav aria-label="Breadcrumb" class="breadcrumb">${link('index', 'Home')}${icon('chevron-right', 14)}${parent ? link(parent[0], parent[1]) + icon('chevron-right', 14) : ''}<span aria-current="page">${e(title)}</span></nav><h1>${e(title)}</h1>${desc ? `<p>${e(desc)}</p>` : ''}${extra}</div></section>`;
+    `<section class="page-intro"><div class="shell"><nav aria-label="Breadcrumb" class="breadcrumb">${link('index', 'Home')}${parent ? link(parent[0], parent[1]) + icon('', 14) : ''}<span aria-current="page">${e(title)}</span></nav><h1>${e(title)}</h1>${desc ? `<p>${e(desc)}</p>` : ''}${extra}</div></section>`;
   const toast = (message, error = false) => {
     const node = document.getElementById('toast');
     node.textContent = message;
@@ -133,9 +133,11 @@
       node.hidden = true;
     }, 4600);
   };
-  const dialog = (title, body, wide = false) => {
+  const dialog = (title, body, wide = false, mode = '') => {
     const node = document.getElementById('dialog');
     node.classList.toggle('wide', wide);
+    node.classList.toggle('drawer', mode === 'drawer');
+    node.classList.toggle('lightbox', mode === 'lightbox');
     node.innerHTML = `<header><h2 id="dialog-title">${e(title)}</h2><form method="dialog"><button class="icon-button" aria-label="Close dialog">${icon('x')}</button></form></header><div class="dialog-content">${body}</div>`;
     if (!node.open) node.showModal();
     else
@@ -198,6 +200,48 @@
     records.length
       ? `<div class="table-scroll" role="region" aria-label="${e(label)}" tabindex="0"><table><thead><tr>${columns.map((column) => `<th scope="col">${e(column.label)}</th>`).join('')}</tr></thead><tbody>${records.map((record) => `<tr>${columns.map((column) => `<td>${column.html ? column.html(record) : e(column.value(record))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
       : empty();
+  const fieldExamples = {
+    name: 'e.g. Amina Malik',
+    contact: 'e.g. Amina Malik',
+    institution: 'e.g. Crescent Model School',
+    company: 'Describe what your organization does.',
+    address: 'e.g. Karachi, Pakistan',
+    email: 'e.g. amina@example.com',
+    phone: 'e.g. +92 300 000 0101',
+    whatsapp: 'e.g. 923000000101',
+    location: 'e.g. Karachi or online',
+    venue: 'e.g. Main campus training room',
+    designation: 'e.g. Primary school teacher',
+    position: 'e.g. Mathematics teacher',
+    specialization: 'e.g. Early years literacy',
+    qualification: 'e.g. B.Ed.',
+    experience: 'e.g. 3 years',
+    subject: 'e.g. Request for a teacher workshop',
+    title: 'e.g. Classroom assessment workshop',
+    description: 'Summarize what this is and who it is for.',
+    details: 'Enter one point per line.',
+    duration: 'e.g. 2 hours',
+    fee: 'e.g. 2500',
+    capacity: 'e.g. 25',
+    salary: 'e.g. 60000',
+    participants: 'e.g. 20',
+    vacancies: 'e.g. 2',
+    cover: 'Summarize your teaching experience and interests.',
+    message: 'Describe what you need and include any relevant details.',
+    requirements: 'e.g. Weekend availability or accessibility needs',
+    note: 'Record relevant observations or follow-up actions.',
+    notes: 'Record relevant observations or follow-up actions.',
+    bio: 'Summarize relevant experience and qualifications.',
+    alt: 'e.g. Teachers discussing lesson plans at a workshop',
+    question: 'e.g. Can we book a workshop for our school?',
+    answer: 'Write a direct answer to the question.',
+    q: 'Search by keyword',
+  };
+  const nativeFieldHints = {
+    date: 'Choose a date.',
+    time: 'Choose a time.',
+    file: 'Choose a file from your device.',
+  };
   let fieldId = 0;
   const field = (spec, values = {}) => {
     const {
@@ -206,7 +250,7 @@
       required = false,
       type = 'text',
       options,
-      hint,
+      hint = nativeFieldHints[type],
       placeholder,
       min,
       max,
@@ -215,20 +259,29 @@
     const value = values[name] ?? spec.value ?? '';
     const id = 'field-' + ++fieldId;
     const opt = (entry) => (typeof entry === 'string' ? [entry, entry] : [entry.value, entry.label]);
-    const shared = `id="${id}" name="${e(name)}" ${hint ? `aria-describedby="${id}-hint"` : ''} ${required ? 'required' : ''} ${placeholder ? `placeholder="${e(placeholder)}"` : ''}`;
+    const supportsPlaceholder =
+      !options && ['text', 'email', 'tel', 'search', 'number', 'url', 'textarea'].includes(type);
+    const fallback = { url: 'https://example.com', number: 'Enter a number' };
+    const example =
+      placeholder ||
+      (Object.hasOwn(fieldExamples, name)
+        ? fieldExamples[name]
+        : fallback[type] || 'Enter ' + label.toLowerCase());
+    const placeholderAttribute = supportsPlaceholder ? ` placeholder="${e(example)}"` : '';
+    const shared = `id="${id}" name="${e(name)}" ${hint ? `aria-describedby="${id}-hint"` : ''} ${required ? 'required' : ''}`;
     const control = options
-      ? `<select ${shared}><option value="">${e(spec.empty || (required ? 'Select an option' : 'All options'))}</option>${options
+      ? `<span class="select-control"><select ${shared}><option value="">${e(spec.empty || (required ? 'Select ' : 'Any ') + label.toLowerCase())}</option>${options
           .map(opt)
           .map(
             ([key, text]) =>
               `<option value="${e(key)}" ${String(key) === String(value) ? 'selected' : ''}>${e(text)}</option>`,
           )
-          .join('')}</select>`
+          .join('')}</select><span aria-hidden="true">…</span></span>`
       : type === 'textarea'
-        ? `<textarea ${shared} rows="4" maxlength="${e(max || 3000)}">${e(value)}</textarea>`
+        ? `<textarea ${shared}${placeholderAttribute} rows="4" maxlength="${e(max || 3000)}">${e(value)}</textarea>`
         : type === 'checkbox'
           ? `<input type="checkbox" ${shared} ${value ? 'checked' : ''}>`
-          : `<input type="${e(type)}" ${shared} ${type === 'file' ? 'accept="application/pdf,.pdf"' : `value="${e(value)}"`} ${min !== undefined ? `min="${e(min)}"` : ''} ${max !== undefined && ['number', 'date'].includes(type) ? `max="${e(max)}"` : ''} ${!['number', 'date', 'file'].includes(type) ? `maxlength="${e(max || 180)}"` : ''} ${pattern ? `pattern="${e(pattern)}"` : ''}>`;
+          : `<input type="${e(type)}" ${shared}${placeholderAttribute} ${type === 'file' ? `accept="${e(spec.accept || 'application/pdf,.pdf')}"` : `value="${e(value)}"`} ${min !== undefined ? `min="${e(min)}"` : ''} ${max !== undefined && ['number', 'date'].includes(type) ? `max="${e(max)}"` : ''} ${!['number', 'date', 'file'].includes(type) ? `maxlength="${e(max || 180)}"` : ''} ${pattern ? `pattern="${e(pattern)}"` : ''}>`;
     return `<div class="field ${spec.wide || ['textarea', 'checkbox', 'file'].includes(type) ? 'full' : ''} ${type === 'checkbox' ? 'check-field' : ''}">${type === 'checkbox' ? control : ''}<label for="${id}">${e(label)}${required ? ' <span class="required" aria-hidden="true">*</span>' : ''}</label>${type === 'checkbox' ? '' : control}${hint ? `<small id="${id}-hint">${e(hint)}</small>` : ''}</div>`;
   };
   const values = (form) =>
@@ -237,7 +290,7 @@
     );
   const pagination = (page, pages, count) =>
     count
-      ? `<div class="pagination"><span>Page ${page} of ${pages} · ${count} records</span><div><button class="icon-button" type="button" data-action="paginate" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''} aria-label="Previous page">${icon('chevron-left')}</button><button class="icon-button" type="button" data-action="paginate" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''} aria-label="Next page">${icon('chevron-right')}</button></div></div>`
+      ? `<div class="pagination"><span>Page ${page} of ${pages} · ${count} records</span><div><button class="button secondary small" type="button" data-action="paginate" data-page="${page - 1}" ${page <= 1 ? 'disabled' : ''} aria-label="Previous page">Previous</button><button class="button secondary small" type="button" data-action="paginate" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''} aria-label="Next page">Next</button></div></div>`
       : '';
   const safeSocial = (social) => {
     const links = ['linkedin', 'facebook', 'instagram']
@@ -267,6 +320,7 @@
     url,
     asset,
     image,
+    galleryImage,
     icon,
     refreshIcons,
     link,

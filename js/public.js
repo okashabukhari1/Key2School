@@ -1,352 +1,555 @@
 'use strict';
 
 (() => {
-  const U = K2UI,
-    D = K2DB,
-    C = K2Config,
-    Cat = K2Catalogues;
-  const { e, icon, link, btn, image, heading } = U;
-  const nav = [
+  const U = K2UI;
+  const D = K2DB;
+  const C = K2Config;
+  const Cat = K2Catalogues;
+  const { e, icon, link, btn, image } = U;
+  const navigation = [
     ['index', 'Home'],
     ['about', 'About Us'],
     ['services', 'Our Services'],
-    [
-      'training',
-      'Training',
-      [
-        ['training', 'Training Programs'],
-        ['training-registration', 'Register for Training'],
-        ['customized-training', 'Customized School Training'],
-      ],
-    ],
-    [
-      'resources',
-      'School Resources',
-      [
-        ['resources', 'Resource Library'],
-        ['resource-category', 'Resource Categories'],
-        ['request-resource', 'Request a Resource'],
-      ],
-    ],
-    [
-      'jobs',
-      'School Jobs',
-      [
-        ['jobs', 'Browse School Jobs'],
-        ['submit-cv', 'Submit Your CV'],
-        ['hire-staff', 'Hire School Staff'],
-      ],
-    ],
-    ['clientele', 'Our Clientele'],
-    ['contact', 'Contact Us'],
+    ['training', 'Training'],
+    ['resources', 'School Resources'],
+    ['jobs', 'School Jobs'],
+    ['gallery', 'Gallery'],
+    ['contact', 'Contact'],
   ];
-  const offerings = [
-    {
-      title: 'Training and Professional Development',
-      page: 'training',
-      icon: 'graduation-cap',
-      image: 'leadership',
-      description:
-        'Practical workshops and tailored development programs for teachers, school leaders and whole teams.',
-    },
-    {
-      title: 'School Resources and Support',
-      page: 'resources',
-      icon: 'book-open',
-      image: 'planning',
-      description:
-        'Adaptable teaching materials and school operations templates that help teams spend less time starting from scratch.',
-    },
-    {
-      title: 'School Recruitment and Jobs',
-      page: 'jobs',
-      icon: 'briefcase-business',
-      image: 'team',
-      description:
-        'Connect schools with education professionals and help candidates find roles that fit their experience.',
-    },
+  const workflowPages = new Set(['training', 'resources', 'jobs', 'contact']);
+  const partnerQuery = { type: 'Partnership' };
+  const serviceImages = [
+    ['workshop', 'Teachers taking part in a professional development workshop', 'graduation-cap'],
+    ['planning', 'Teachers planning and preparing classroom materials', 'clipboard-list'],
+    ['leadership', 'School leaders reviewing a school improvement plan together', 'target'],
+    ['classroom', 'Primary pupils working together in a classroom', 'book-open'],
+    ['team', 'Education professionals working together in a school office', 'users'],
+    ['concept-reading', 'Illustrative school reading corner concept', 'sparkles'],
   ];
-  const serviceList = (content) =>
-    offerings.map((entry, index) => ({
-      ...entry,
-      title: content.services?.[index]?.title || entry.title,
-      description: content.services?.[index]?.description || entry.description,
-    }));
-  const section = (content, kind = '') =>
-    `<section class="section ${kind}"><div class="shell">${content}</div></section>`;
-  function header(page, content) {
-    const social = U.safeSocial(content.social);
-    const navigation = nav
-      .map(([path, label, children]) =>
-        children
-          ? `<details class="nav-dropdown"><summary>${e(label)} ${icon('chevron-down', 13)}</summary><div class="dropdown">${children.map(([route, name]) => link(route, name)).join('')}</div></details>`
-          : `<a href="${e(U.url(path))}" ${page === path ? 'aria-current="page"' : ''}>${e(label)}</a>`,
-      )
-      .join('');
-    return `<div class="topbar"><div class="shell"><div class="topbar-contact"><span>${icon('phone', 13)} ${U.contactLink('tel', content.phone)}</span><span>${icon('mail', 13)} ${U.contactLink('mailto', content.email)}</span></div><div class="topbar-right"><div class="social">${social}</div><span class="demo-banner">Fictional demo</span></div></div></div><header class="header"><div class="shell">${U.logo()}<button type="button" class="icon-button mobile-toggle" data-action="open-menu" aria-label="Toggle navigation" aria-expanded="false" aria-controls="site-nav">${icon('menu', 22)}</button><nav id="site-nav" aria-label="Main" class="nav">${navigation}</nav>${link('contact', 'Get in touch', 'button primary header-cta', 'arrow-up-right')}</div></header>`;
-  }
-  function footer(content) {
-    return `<footer class="footer"><div class="shell footer-grid"><div>${U.logo()}<p>${e(content.footer || content.company)}</p><div class="social">${U.safeSocial(content.social)}</div></div><div><h3>Explore</h3>${link('about', 'About Us', '')}${link('team', 'Our Team', '')}${link('clientele', 'Our Clientele', '')}${link('testimonials', 'Success Stories', '')}${link('faq', 'Frequently Asked Questions', '')}</div><div><h3>Services</h3>${link('training', 'Professional Development', '')}${link('resources', 'School Resources', '')}${link('jobs', 'School Jobs', '')}${link('hire-staff', 'Hire School Staff', '')}${link('contact', 'Contact Us', '')}</div><div><h3>Stay informed</h3><p>${e(content.address)}</p><p>${U.contactLink('mailto', content.email)}${U.contactLink('tel', content.phone)}</p><form class="newsletter" data-public-form="newsletter" novalidate><input name="email" aria-label="Fictional newsletter email" type="email" placeholder="alex@example.com" required><button type="submit" class="button gold">Subscribe</button></form></div></div><div class="shell footer-bottom"><span>© ${new Date().getFullYear()} ${e(C.brand)}. Demonstration data only.</span><div>${link('privacy', 'Privacy Policy', '')}${link('terms', 'Terms and Conditions', '')}${link('login', 'Demo Admin', '', '', {}, 'admin')}</div></div></footer>`;
-  }
-  const cards = (entries) => `<div class="card-grid">${entries.join('')}</div>`;
-  const serviceCards = (content) =>
-    cards(
-      serviceList(content).map(
-        (entry) =>
-          `<article class="card">${image(entry.image, 'Education professionals collaborating')}<div class="card-body"><div class="card-icon">${icon(entry.icon, 22)}</div><h3>${e(entry.title)}</h3><p>${e(entry.description)}</p></div><div class="card-actions">${link(entry.page, 'Explore more', 'link', 'arrow-up-right')}</div></article>`,
-      ),
-    );
-  const listCards = (name, entries) =>
-    entries.length
-      ? cards(entries.map((record) => Cat.card(name, record)))
-      : U.empty('No public listings yet', 'Check back for new additions.', 'clipboard-list');
-  const clientele = (limit) => {
-    const schools = D.list('schools')
-      .filter((item) => item.status === 'Active')
-      .slice(0, limit);
-    return schools.length
-      ? `<div class="clientele-grid">${schools.map((school) => `<div class="client-mark">${Cat.schoolMark(school.name)}<span>${e(school.name)}</span><small>${e(school.city)}</small></div>`).join('')}</div>`
-      : U.empty('No active partner schools', 'Partner schools will appear here.', 'building-2');
-  };
-  const faq = (limit) => {
-    const entries = D.list('faq').slice(0, limit);
-    return entries.length
-      ? `<div class="faq">${entries.map((record) => `<details><summary>${e(record.question)}${icon('chevron-down')}</summary><p>${e(record.answer)}</p></details>`).join('')}</div>`
-      : U.empty('No frequently asked questions yet', 'Contact us for help.', 'circle-help');
-  };
-  let quoteIndex = 0;
-  function quote(controls = true, selected) {
-    const entries = D.list('testimonials');
-    if (!entries.length)
-      return U.empty('No testimonials yet', 'Fictional success stories will appear here.', 'handshake');
-    quoteIndex = (quoteIndex + entries.length) % entries.length;
-    const record = selected || entries[quoteIndex];
-    return `<div class="quote-card"><blockquote>“${e(record.quote)}”</blockquote><cite><strong>${e(record.name)}</strong> · ${e(record.designation)}, ${e(record.institution)}</cite></div>${controls ? `<div class="slider-controls"><button type="button" class="icon-button" data-action="testimonial" data-direction="-1" aria-label="Previous testimonial">${icon('arrow-left')}</button><button type="button" class="icon-button" data-action="testimonial" data-direction="1" aria-label="Next testimonial">${icon('arrow-right')}</button><span>${quoteIndex + 1} / ${entries.length}</span></div>` : ''}`;
-  }
-  const cta = () =>
-    `<section class="cta section tight"><div class="shell"><div><h2>What does your school need next?</h2><p>Tell us about your priorities and we’ll help you find a starting point.</p></div>${link('contact', 'Get in touch', 'button gold', 'arrow-up-right')}</div></section>`;
-  const benefits = () =>
-    cards(
-      [
-        [
-          'target',
-          'Practical by design',
-          'Use session exercises, planning tools and recruitment criteria in your school’s day-to-day work.',
-        ],
-        [
-          'shield-check',
-          'Reviewed for school use',
-          'Program materials and templates are structured for clear ownership, simple adaptation and follow-up.',
-        ],
-        [
-          'handshake',
-          'Support that fits your team',
-          'Plan training around your context and find recruitment support that matches the role you need to fill.',
-        ],
-      ].map(
-        ([glyph, title, description]) =>
-          `<article class="panel"><div class="card-icon">${icon(glyph, 22)}</div><h3>${title}</h3><p>${description}</p></article>`,
-      ),
-    );
-  function home(content) {
-    const heroTitle =
-      content.heroTitle || 'Empowering Educators. Strengthening Schools. Transforming Education.';
-    const headline =
-      heroTitle === 'Empowering Educators. Strengthening Schools. Transforming Education.'
-        ? 'Empowering Educators.<br>Strengthening Schools.<br><span>Transforming Education.</span>'
-        : e(heroTitle);
-    const services = serviceList(content);
-    const stats = Object.entries(content.stats || {});
-    const training = Cat.collection('training')
-      .filter(Cat.openTraining)
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .slice(0, 3);
-    const resources = Cat.collection('resources')
-      .sort((a, b) => b.downloads - a.downloads)
-      .slice(0, 3);
-    const jobs = Cat.collection('jobs')
-      .filter(D.open)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .slice(0, 3);
-    return `<section class="hero"><div class="hero-grid"><div class="hero-copy"><div class="eyebrow">Education consultancy</div><h1>${headline}</h1><p>${e(content.heroDescription)}</p><div class="actions">${link('services', 'Explore our services', 'button gold', 'arrow-right')}${link('contact', 'Get in touch', 'button invert')}</div></div><div class="hero-media">${image('workshop', 'Educators collaborating during a professional development workshop', true)}</div></div></section>
-      <nav class="service-strip" aria-label="Core services"><div class="shell">${services.map((entry, index) => `<a href="${e(U.url(entry.page))}">${icon(entry.icon, 20)}<span>${['Professional Development', 'School Resources', 'Recruitment & Jobs'][index]}</span>${icon('arrow-up-right', 14)}</a>`).join('')}</div></nav>
-      ${section(heading('How we support schools', 'Find professional development, classroom resources and recruitment support in one place.') + serviceCards(content))}
-      ${section(`<div class="split">${image('classroom', 'Education adviser facilitating a discussion')}<div><div class="eyebrow">About ${e(C.brand)}</div><h2>A partner for your school’s next step</h2><p>${e(content.company)}</p><p>${e(content.mission)}</p>${link('about', 'Read more about us', 'button secondary', 'arrow-right')}</div></div>`, 'muted')}
-      <section class="section tight stat-band"><div class="shell"><h2>Business impact</h2><p>Fictional figures for the demonstration.</p><div class="stats">${stats.map(([label, value]) => `<div class="stat"><strong data-counter="${e(value)}">${e(Number(value).toLocaleString('en-PK'))}</strong><span>${e(label)}</span></div>`).join('')}</div></div></section>
-      ${section(heading('Upcoming training programs', 'Explore scheduled workshops for teachers and school leaders.', link('training', 'View all programs', 'link', 'arrow-right')) + listCards('training', training))}
-      ${section(heading('Featured school resources', 'Preview teaching and operations materials and download a sample.', link('resources', 'Browse the library', 'link', 'arrow-right')) + listCards('resources', resources), 'muted')}
-      ${section(heading('Latest school jobs', 'Recently posted vacancies from fictional partner schools.', link('jobs', 'Browse school jobs', 'link', 'arrow-right')) + listCards('jobs', jobs))}
-      ${section(heading('Why schools work with us') + benefits(), 'muted')}
-      ${section(heading('Our clientele', 'Fictional schools and logo placeholders for this demonstration.', link('clientele', 'View clientele', 'link', 'arrow-right')) + clientele(5))}
-      ${section(heading('What school teams say', 'Fictional testimonials illustrating common school projects.', link('testimonials', 'Read success stories', 'link', 'arrow-right')) + `<div id="testimonial-slider" aria-live="polite">${quote()}</div>`)}
-      ${section(heading('Frequently asked questions', 'Find out how training, downloads and recruitment work.', link('faq', 'View all questions', 'link', 'arrow-right')) + faq(5), 'muted')}
-      ${cta()}`;
-  }
+  const process = [
+    [
+      'Initial Meeting',
+      'Discuss your school, the challenges you want to address and the outcomes you’re looking for.',
+    ],
+    ['Needs Assessment', 'Review current practice and identify the priorities that will make a difference.'],
+    ['Customized Proposal', 'Agree on the scope, delivery plan and school team responsibilities.'],
+    ['Implementation', 'Deliver the agreed support alongside your teachers and school leadership.'],
+    ['Review and Feedback', 'Review progress, gather feedback and agree on practical next steps.'],
+  ];
   const errorPages = {
-    403: [
-      'Access denied',
-      'The requested page is available only to accounts with the appropriate demo permissions.',
-    ],
-    404: ['Page not found', 'The address may have changed or the listing is no longer public.'],
-    500: [
-      'Something went wrong',
-      'The demonstration couldn’t load this page. Return to the homepage or try again.',
-    ],
+    403: ['Access denied', 'This workspace is available to demo accounts with the relevant permissions.'],
+    404: ['Page not found', 'The page may have moved or the listing may have closed.'],
+    500: ['Something went wrong', 'Try returning to the homepage to continue browsing.'],
     maintenance: ['Scheduled maintenance', 'The public site is temporarily paused. Please check back soon.'],
   };
-  const errorPage = (page) =>
-    U.intro(errorPages[page][0], errorPages[page][1]) +
-    section(
-      `<div class="actions">${link('index', 'Return home', 'button primary', 'arrow-left')}${link('login', 'Open demo admin', 'button secondary', '', {}, 'admin')}</div>`,
-      'tight',
+  let galleryEntries = [];
+  let galleryIndex = 0;
+  let galleryTrigger;
+  let renderedPage;
+
+  const paragraphs = (value) =>
+    String(value || '')
+      .trim()
+      .split(/\n\s*\n/)
+      .filter(Boolean)
+      .map((text) => `<p>${e(text)}</p>`)
+      .join('');
+  const list = (items) => (Array.isArray(items) ? items.filter(Boolean) : []);
+  const sectionHeading = (title, description = '', action = '') =>
+    `<div class="editorial-heading fade-up"><div><h2>${e(title)}</h2>${description ? `<p>${e(description)}</p>` : ''}</div>${action}</div>`;
+  const section = (body, kind = '', id = '') =>
+    `<section${id ? ` id="${e(id)}"` : ''} class="editorial-section ${kind}"><div class="shell">${body}</div></section>`;
+  const anchor = (id, label, style = 'link', glyph = '') =>
+    `<a class="${style}" href="#${e(encodeURIComponent(id))}">${e(label)}${glyph ? icon(glyph) : ''}</a>`;
+  const partnerLink = (style = 'button primary') =>
+    link('contact', 'Partner With Us', style, '', partnerQuery);
+  const legalLink = (id, label, style = '') =>
+    `<a class="${style}" href="${e(U.url('legal'))}#${id}">${label}</a>`;
+
+  function header(page) {
+    const entries = navigation
+      .map(
+        ([route, title]) =>
+          `<a href="${e(U.url(route))}"${page === route ? ' aria-current="page"' : ''}>${e(title)}</a>`,
+      )
+      .join('');
+    return `<header class="editorial-header" id="site-header"><div class="shell editorial-header-inner">${U.logo()}
+      <button class="icon-button editorial-menu-toggle" type="button" id="site-menu-toggle" data-action="open-menu" aria-label="Open navigation" aria-expanded="false" aria-controls="site-nav"><span class="menu-open-icon">${icon('menu', 22)}</span><span class="menu-close-icon">${icon('x', 22)}</span></button>
+      <nav id="site-nav" class="editorial-nav" aria-label="Main navigation">${entries}<div class="editorial-mobile-cta">${partnerLink()}</div></nav>
+      <div class="editorial-header-cta">${partnerLink()}</div>
+    </div></header>`;
+  }
+
+  function footer(content) {
+    const services = navigation.filter(([route]) =>
+      ['services', 'training', 'resources', 'jobs'].includes(route),
     );
+    const location = content.location || content.address;
+    const links = [
+      location ? `<li>${icon('map-pin', 16)}<span>${e(location)}</span></li>` : '',
+      content.email ? `<li>${icon('mail', 16)}${U.contactLink('mailto', content.email)}</li>` : '',
+      content.phone ? `<li>${icon('phone', 16)}${U.contactLink('tel', content.phone)}</li>` : '',
+    ].join('');
+    return `<footer class="editorial-footer">
+      <div class="shell editorial-footer-grid">
+        <div class="editorial-footer-brand">${U.logo()}<p>${e(content.tagline || 'Your Complete Educational Solutions Partner')}</p></div>
+        <nav aria-label="Services"><h2>Services</h2>${services.map(([route, label]) => link(route, label, '')).join('')}</nav>
+        <nav aria-label="Company"><h2>Company</h2>${link('about', 'About Us', '')}${link('contact', 'Contact', '')}${link('login', 'Demo Admin', '', '', {}, 'admin')}</nav>
+        <div><h2>Get in touch</h2><ul class="editorial-footer-contact">${links}</ul><div class="social">${U.safeSocial(content.social)}</div>
+          <form class="editorial-newsletter" data-public-form="newsletter" novalidate>
+            <label for="newsletter-email">Newsletter</label>
+            <div><input name="email" id="newsletter-email" type="email" placeholder="alex@example.com" aria-label="Fictional newsletter email" required><button type="submit" class="button gold small">Subscribe</button></div>
+          </form>
+        </div>
+      </div>
+      <div class="shell editorial-footer-bottom"><span>© ${new Date().getFullYear()} Key2School Solutions</span><nav aria-label="Legal information">${legalLink('privacy', 'Privacy Policy')}${legalLink('terms', 'Terms &amp; Conditions')}</nav></div>
+    </footer>
+    <button type="button" class="button secondary small editorial-top" data-action="back-to-top" aria-label="Back to top">Back to top</button>`;
+  }
+
+  const callToAction = (title, description) =>
+    section(
+      `<div class="editorial-cta-inner fade-up"><div><span class="editorial-rule line-reveal" aria-hidden="true"></span><h2>${e(title)}</h2><p>${e(description)}</p></div>${partnerLink('button gold')}</div>`,
+      'editorial-cta',
+    );
+
+  function home(content) {
+    const defaultTitle = 'Empowering Educators. Strengthening Schools.';
+    const heroTitle = content.heroTitle || defaultTitle;
+    const heroCopy =
+      content.heroDescription ||
+      'Training, academic consultancy, teaching materials and recruitment support for schools and educators across Pakistan.';
+    const services = list(content.services);
+    const headline =
+      heroTitle === defaultTitle
+        ? '<span>Empowering Educators.</span> <span>Strengthening Schools.</span>'
+        : e(heroTitle);
+    return `<section class="editorial-hero"><div class="shell editorial-hero-grid">
+      <div class="editorial-hero-copy">
+        <p class="editorial-hero-tagline fade-in">${e(content.tagline || 'Your Complete Educational Solutions Partner')}</p>
+        <h1 class="fade-up">${headline}</h1>
+        <p class="editorial-hero-description fade-in">${e(heroCopy)}</p>
+        <div class="actions editorial-hero-actions stagger-reveal">${link('services', 'Explore Our Services', 'button primary', '')}${partnerLink('button secondary')}</div>
+        <span class="editorial-rule line-reveal" aria-hidden="true"></span>
+      </div>
+      <div class="editorial-hero-photo image-reveal">${image('workshop', 'A facilitator leads an interactive teacher development workshop', true)}</div>
+    </div></section>
+    ${
+      services.length
+        ? section(
+            sectionHeading(
+              'How we support schools',
+              '',
+              link('services', 'Explore all services', 'link', ''),
+            ) +
+              `<div class="editorial-services-index stagger-reveal">${services
+                .map(
+                  (entry, index) =>
+                    `<a class="editorial-service-index-item" href="${e(U.url('services'))}#${e(encodeURIComponent(entry.id || 'services'))}">${icon(serviceImages[index % serviceImages.length][2], 23)}<h3>${e(entry.title)}</h3></a>`,
+                )
+                .join('')}</div>`,
+            '',
+            'services',
+          )
+        : ''
+    }
+    ${featuredTraining()}
+    ${section(`<div class="editorial-feature-pair">${featuredResources()}${featuredJobs()}</div>`)}
+    ${callToAction('How can we help your school?', 'Tell us what you would like to improve, and we can discuss the support your team needs.')}`;
+  }
+
+  const cardGrid = (type, records) =>
+    `<div class="card-grid editorial-catalogue-cards stagger-reveal">${records.map((record) => Cat.card(type, record)).join('')}</div>`;
+
+  function featuredTraining() {
+    const training = Cat.collection('training')
+      .filter(Cat.openTraining)
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+      .slice(0, 3);
+    const heading = sectionHeading(
+      'Upcoming training programmes',
+      '',
+      link('training', 'View all training', 'link', ''),
+    );
+    return section(
+      heading +
+        (training.length
+          ? cardGrid('training', training)
+          : `<p>Browse the training catalogue or ask about a workshop tailored to your school.</p>${link('training', 'Explore training programmes', 'button secondary', '')}`),
+      'editorial-ivory',
+      'featured-training',
+    );
+  }
+
+  function featuredResources() {
+    const resources = Cat.collection('resources')
+      .filter((record) => record.id !== 'RES-005')
+      .sort((a, b) => Number(b.downloads) - Number(a.downloads))
+      .slice(0, 3);
+    return `<div class="editorial-feature-column fade-up"><h2>Featured school resources</h2>
+      <ul class="editorial-feature-list">${resources
+        .map(
+          (record) =>
+            `<li><span class="editorial-feature-icon">${icon('file-text', 19)}</span><div><h3>${link('resource-details', record.title, '', '', { id: record.id })}</h3><p>${e(record.category)} · ${e(record.format)}</p></div>${link('resource-details', 'Preview', 'link', '', { id: record.id })}</li>`,
+        )
+        .join('')}</ul>${link('resources', 'Browse the resource library', 'link', '')}</div>`;
+  }
+
+  function featuredJobs() {
+    const jobs = Cat.collection('jobs')
+      .filter(D.open)
+      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+      .slice(0, 3);
+    return `<div class="editorial-feature-column fade-up"><h2>Latest school jobs</h2>
+      <ul class="editorial-feature-list">${jobs
+        .map(
+          (record) =>
+            `<li><span class="editorial-feature-icon">${icon('briefcase-business', 19)}</span><div><h3>${link('job-details', record.title, '', '', { id: record.id })}</h3><p>${e(record.city)} · ${e(record.type)}</p></div>${link('job-details', 'View job', 'link', '', { id: record.id })}</li>`,
+        )
+        .join('')}</ul>${link('jobs', 'Browse school jobs', 'link', '')}</div>`;
+  }
+
+  function editorialIntro(label, title, description = '') {
+    return `<section class="editorial-page-intro"><div class="shell"><nav class="editorial-breadcrumb" aria-label="Breadcrumb">${link('index', 'Home', '')}<span aria-current="page">${e(label)}</span></nav><h1 class="fade-up">${e(title)}</h1>${description ? `<p class="fade-in">${e(description)}</p>` : ''}<span class="editorial-rule line-reveal" aria-hidden="true"></span></div></section>`;
+  }
+
+  function about(content) {
+    const values = list(content.values);
+    const founder = content.founder;
+    return (
+      editorialIntro('About Us', 'About Key2School Solutions') +
+      section(`<div class="editorial-split editorial-about-intro">
+        <div class="editorial-split-photo image-reveal">${image('leadership', 'School leaders discussing academic improvement')}</div>
+        <div class="editorial-prose fade-up"><h2>Who we are</h2>${paragraphs(content.company)}${link('services', 'Explore Our Services', 'link', '')}</div>
+      </div>`) +
+      (founder?.name ? founderSection(founder) : '') +
+      section(`<div class="editorial-purpose stagger-reveal">
+        <article><span class="editorial-rule line-reveal" aria-hidden="true"></span><h2>Our mission</h2>${paragraphs(content.mission)}</article>
+        <article><span class="editorial-rule line-reveal" aria-hidden="true"></span><h2>Our vision</h2>${paragraphs(content.vision)}</article>
+      </div>`) +
+      (values.length
+        ? section(
+            sectionHeading('Our values') +
+              `<div class="editorial-values stagger-reveal">${values
+                .map((value) => `<article><h3>${e(value.title)}</h3><p>${e(value.description)}</p></article>`)
+                .join('')}</div>`,
+            'editorial-ivory',
+          )
+        : '') +
+      section(
+        sectionHeading('How we work', content.approach) +
+          processTimeline() +
+          link('services', 'See our consultancy services', 'link', ''),
+      ) +
+      verifiedSections() +
+      callToAction(
+        'Let’s talk about your school',
+        'Tell us about your team and what you’d like to work on together.',
+      )
+    );
+  }
+
+  function founderSection(founder) {
+    const portrait =
+      founder.image && C.images.includes(founder.image)
+        ? image(founder.image, founder.name)
+        : `<div class="editorial-portrait-placeholder"><span class="editorial-portrait-icon" aria-hidden="true">${icon('user-round', 44)}</span><span>Founder portrait placeholder</span></div>`;
+    return section(
+      `<div class="editorial-founder">
+      <div class="editorial-founder-portrait image-reveal">${portrait}</div>
+      <article class="editorial-prose fade-up">
+        <h2>${e(founder.name)}</h2><p class="editorial-founder-role">${e(founder.designation)}</p>
+        ${paragraphs(founder.bio)}
+        ${founder.quote ? `<blockquote>“${e(founder.quote)}”</blockquote>` : ''}
+      </article>
+    </div>`,
+      'editorial-ivory',
+      'founder',
+    );
+  }
+
+  function verifiedSections() {
+    const schools = D.list('schools').filter(
+      (record) => record.verified === true && record.status === 'Active',
+    );
+    const testimonials = D.list('testimonials').filter((record) => record.approved === true);
+    return (
+      (schools.length
+        ? section(
+            sectionHeading('Our clientele') +
+              `<ul class="editorial-clientele stagger-reveal">${schools
+                .map(
+                  (school) =>
+                    `<li>${Cat.schoolMark(school.name)}<strong>${e(school.name)}</strong>${school.city ? `<span>${e(school.city)}</span>` : ''}</li>`,
+                )
+                .join('')}</ul>`,
+            'editorial-ivory',
+            'clientele',
+          )
+        : '') +
+      (testimonials.length
+        ? section(
+            sectionHeading('Testimonials') +
+              `<div class="editorial-purpose editorial-testimonials stagger-reveal">${testimonials
+                .map(
+                  (record) =>
+                    `<figure><blockquote>“${e(record.quote)}”</blockquote><figcaption><strong>${e(record.name)}</strong><span>${e([record.designation, record.institution].filter(Boolean).join(', '))}</span></figcaption></figure>`,
+                )
+                .join('')}</div>`,
+            '',
+            'testimonials',
+          )
+        : '')
+    );
+  }
+
+  function servicesPage(content) {
+    const services = list(content.services);
+    return (
+      editorialIntro(
+        'Our Services',
+        'Services for schools and educators',
+        'Explore support for teaching, academic planning, school improvement, resources, recruitment and creative learning spaces.',
+      ) +
+      section(
+        `<div class="editorial-services-grid stagger-reveal">${services.map(serviceCard).join('')}</div>`,
+        '',
+        'services',
+      ) +
+      section(
+        sectionHeading('How we work with schools') + processTimeline(),
+        'editorial-ivory',
+        'consultancy',
+      ) +
+      section(
+        sectionHeading(
+          'Creative learning spaces',
+          'Explore illustrated school environments and photos.',
+          link('gallery', 'View gallery', 'button secondary'),
+        ),
+        '',
+        'gallery',
+      ) +
+      callToAction(
+        'Discuss your school’s priorities',
+        'Let us know where you need support and we can plan the next step together.',
+      )
+    );
+  }
+
+  function serviceCard(entry, index) {
+    const [photo, alt, glyph] = serviceImages[index % serviceImages.length];
+    const details = Array.isArray(entry.details)
+      ? `<ul>${entry.details.map((detail) => `<li>${e(detail)}</li>`).join('')}</ul>`
+      : paragraphs(entry.details);
+    const picture = C.images.includes(photo) ? image(photo, alt) : icon(glyph, 48);
+    return `<article class="editorial-service-card" id="${e(entry.id || 'service-' + (index + 1))}">
+      <div class="editorial-service-photo">${picture}</div>
+      <div class="editorial-service-body">
+        <span class="editorial-service-line" aria-hidden="true"></span>
+        <h2>${e(entry.title)}</h2><p>${e(entry.description)}</p>
+        <div class="editorial-service-actions">
+          ${details ? `<details class="editorial-service-details"><summary>Service details </summary><div class="editorial-details-content">${details}</div></details>` : ''}
+          ${link('contact', 'Request This Service', 'link', '', { service: entry.id || entry.title })}
+        </div>
+      </div>
+    </article>`;
+  }
+
+  const processTimeline = () =>
+    `<ol class="editorial-process stagger-reveal">${process
+      .map(
+        ([title, description], index) =>
+          `<li><span class="editorial-process-marker" aria-hidden="true">${index + 1}</span><h3>${title}</h3><p>${description}</p></li>`,
+      )
+      .join('')}</ol>`;
+
+  function gallerySection(content) {
+    galleryEntries = list(content.gallery).filter(
+      (record) =>
+        C.images.includes(record.image) ||
+        /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(record.photo || ''),
+    );
+    if (!galleryEntries.length)
+      return section(U.empty('No photos yet', 'Published photos will appear here.', 'images'));
+    const creativeService = list(content.services).find((record) =>
+      /creative/i.test(record.id + ' ' + record.title),
+    );
+    return section(
+      sectionHeading('Photos and concepts', 'Illustrative concepts are identified in their captions.') +
+        `<div class="editorial-gallery stagger-reveal">${galleryEntries
+          .map(
+            (record, index) =>
+              `<button type="button" class="editorial-gallery-item" data-action="gallery-open" data-index="${index}" aria-label="View ${e(record.title)}"><span class="editorial-gallery-photo">${U.galleryImage(record)}</span><span class="editorial-gallery-label">${e(record.title)}</span></button>`,
+          )
+          .join('')}</div>` +
+        link('contact', 'Request This Service', 'button secondary', '', {
+          service: creativeService?.id || 'creative',
+        }),
+      '',
+      'gallery',
+    );
+  }
+
+  function openGallery(index, trigger, direction) {
+    const wasOpen = document.getElementById('dialog').open;
+    galleryIndex = (index + galleryEntries.length) % galleryEntries.length;
+    const entry = galleryEntries[galleryIndex];
+    if (trigger) galleryTrigger = trigger;
+    const controls =
+      galleryEntries.length > 1
+        ? `<div class="editorial-gallery-controls"><span role="status">${galleryIndex + 1} of ${galleryEntries.length}</span><div>${btn('Previous', 'gallery-move', 'button secondary small', '', { direction: -1 })}${btn('Next', 'gallery-move', 'button secondary small', '', { direction: 1 })}</div></div>`
+        : '';
+    const dialog = U.dialog(
+      entry.title,
+      `<figure class="editorial-lightbox-image">${U.galleryImage(entry)}<figcaption><strong>${entry.photo ? 'Gallery photo' : 'Illustrative concept'}</strong>${entry.description ? `<p>${e(entry.description)}</p>` : ''}</figcaption></figure>${controls}`,
+      true,
+    );
+    dialog.classList.add('editorial-lightbox');
+    if (direction) {
+      dialog.querySelector(`[data-direction="${direction}"]`)?.focus({ preventScroll: true });
+    } else {
+      dialog.querySelector('header button')?.focus({ preventScroll: true });
+    }
+    if (!wasOpen)
+      dialog.addEventListener(
+        'close',
+        () => {
+          dialog.classList.remove('editorial-lightbox');
+          if (galleryTrigger?.isConnected) galleryTrigger.focus({ preventScroll: true });
+          galleryTrigger = undefined;
+        },
+        { once: true },
+      );
+  }
+
+  function legalPage(content) {
+    return (
+      editorialIntro('Legal Information', 'Legal Information') +
+      section(`<div class="editorial-legal-layout"><nav class="editorial-legal-nav" aria-label="Legal sections">${anchor('privacy', 'Privacy Policy', '', '')}${anchor('terms', 'Terms & Conditions', '', '')}</nav>
+        <div class="editorial-prose editorial-legal-copy">
+          <article id="privacy" tabindex="-1"><h2>Privacy Policy</h2>${paragraphs(content.privacy)}</article>
+          <article id="terms" tabindex="-1"><h2>Terms &amp; Conditions</h2>${paragraphs(content.terms)}</article>
+        </div></div>`)
+    );
+  }
+
+  function errorPage(page) {
+    const [title, description] = errorPages[page] || errorPages[404];
+    return (
+      editorialIntro(title, title, description) +
+      section(
+        `<div class="actions">${link('index', 'Return to Home', 'button primary', '')}${link('contact', 'Contact Us', 'button secondary')}</div>`,
+      )
+    );
+  }
+
   function markup(page, content) {
     if (page === 'index') return home(content);
-    if (Object.hasOwn(CatPages, page)) return Cat.mount(page);
-    if (Object.hasOwn(detailPages, page))
-      return Cat.detail(detailPages[page], U.params.get('id')) || errorPage('404');
-    if (Object.hasOwn(K2Forms.definitions, page)) return K2Forms.formPage(page, content);
+    if (page === 'about') return about(content);
+    if (page === 'services') return servicesPage(content);
+    if (page === 'gallery')
+      return (
+        editorialIntro('Gallery', 'Gallery', 'Explore school photos and creative learning spaces.') +
+        gallerySection(content)
+      );
+    if (page === 'legal') return legalPage(content);
     if (Object.hasOwn(errorPages, page)) return errorPage(page);
-    if (page === 'about')
-      return (
-        U.intro('About Us', 'Education consultancy for schools, leaders and educators.') +
-        section(
-          `<div class="split">${image('leadership', 'School leaders meeting with an education adviser')}<article class="prose"><h2>Who we are</h2><p>${e(content.company)}</p><h2>Our mission</h2><p>${e(content.mission)}</p><h2>Our vision</h2><p>${e(content.vision)}</p>${link('team', 'Meet our team', 'button primary', 'arrow-right')}</article></div>`,
-        ) +
-        cta()
-      );
-    if (page === 'team')
-      return (
-        U.intro('Our Team', 'Meet the fictional education and recruitment specialists behind the demo.', [
-          'about',
-          'About Us',
-        ]) +
-        section(
-          cards(
-            D.list('team').map(
-              (entry) =>
-                `<article class="panel"><div class="card-icon">${icon('user-round', 22)}</div><h3>${e(entry.name)}</h3>${U.badge(entry.designation, 'teal')}<p>${e(entry.bio)}</p></article>`,
-            ),
-          ),
-          'tight',
-        )
-      );
-    if (page === 'services')
-      return (
-        U.intro(
-          'Our Services',
-          'Choose support for your school’s people, classroom practice or day-to-day operations.',
-        ) +
-        section(serviceCards(content), 'tight') +
-        section(heading('How we work with schools') + benefits(), 'muted') +
-        cta()
-      );
-    if (page === 'clientele')
-      return (
-        U.intro(
-          'Our Clientele',
-          'These fictional partner schools illustrate the types of institutions served by Key2School.',
-        ) +
-        section(clientele(Infinity), 'tight') +
-        cta()
-      );
-    if (page === 'testimonials')
-      return (
-        U.intro(
-          'Testimonials and Success Stories',
-          'Fictional accounts of school improvement, training and recruitment projects.',
-        ) +
-        section(
-          `<div class="list-grid">${D.list('testimonials')
-            .map((record) => quote(false, record))
-            .join('')}</div>`,
-          'tight',
-        )
-      );
-    if (page === 'resource-category')
-      return (
-        U.intro('Resource Categories', 'Find materials by their intended use.', [
-          'resources',
-          'School Resources',
-        ]) +
-        section(
-          cards(
-            Cat.categories('resources').map(
-              (name) =>
-                `<article class="panel"><div class="card-icon">${icon('files', 22)}</div><h3>${e(name)}</h3><p>${Cat.collection('resources').filter((record) => record.category === name).length} resources</p>${link('resources', 'Browse category', 'link', 'arrow-right', { category: name })}</article>`,
-            ),
-          ),
-          'tight',
-        )
-      );
-    if (page === 'faq')
-      return (
-        U.intro(
-          'Frequently Asked Questions',
-          'Find answers about programs, resource downloads and the hiring process.',
-        ) +
-        section(faq(Infinity), 'tight') +
-        cta()
-      );
-    if (page === 'privacy' || page === 'terms')
-      return (
-        U.intro(
-          page === 'privacy' ? 'Privacy Policy' : 'Terms and Conditions',
-          'Key2School demonstration terms for fictional use.',
-        ) + section(`<div class="prose legal">${e(content[page])}</div>`, 'tight')
-      );
+    if (workflowPages.has(page)) return window.K2PublicWorkflows.mount(page, content);
     return errorPage('404');
   }
-  const CatPages = { training: true, resources: true, jobs: true };
-  const detailPages = {
-    'training-details': 'training',
-    'resource-details': 'resources',
-    'job-details': 'jobs',
-  };
-  function animateStats() {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !window.IntersectionObserver) return;
-    const observer = new IntersectionObserver((entries) =>
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        observer.unobserve(entry.target);
-        const final = Number(entry.target.dataset.counter);
-        const start = performance.now();
-        const draw = (now) => {
-          const progress = Math.min(1, (now - start) / 600);
-          entry.target.textContent = Math.round(final * progress).toLocaleString('en-PK');
-          if (progress < 1) requestAnimationFrame(draw);
-        };
-        requestAnimationFrame(draw);
-      }),
-    );
-    document.querySelectorAll('[data-counter]').forEach((node) => observer.observe(node));
+
+  function updateScrollState() {
+    document.getElementById('site-header')?.classList.toggle('is-scrolled', window.scrollY > 8);
+    document.querySelector('.editorial-top')?.classList.toggle('is-visible', window.scrollY > 560);
   }
+
+  function setMenu(open) {
+    const toggle = document.getElementById('site-menu-toggle');
+    if (!toggle) return;
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+    document.getElementById('site-nav').classList.toggle('is-open', open);
+  }
+
+  function scrollToHash() {
+    let id;
+    try {
+      id = decodeURIComponent(location.hash.slice(1));
+    } catch {
+      return;
+    }
+    if (id) {
+      const target = document.getElementById(id);
+      if (!target) return;
+      requestAnimationFrame(() => {
+        target.scrollIntoView({ block: 'start', behavior: 'instant' });
+      });
+    }
+  }
+
   function render(requested) {
-    quoteIndex = 0;
     const content = D.get('content', 'site') || {};
     const page =
       D.get('settings', 'site')?.maintenance && !Object.hasOwn(errorPages, requested)
         ? 'maintenance'
         : requested;
-    U.app.innerHTML =
-      header(page, content) + `<main id="main">${markup(page, content)}</main>` + footer(content);
-    Cat.update();
-    animateStats();
+    const firstRender = renderedPage !== page;
+    renderedPage = page;
+    galleryEntries = [];
+    document.documentElement.classList.add('editorial-public');
+    U.app.innerHTML = header(page) + `<main id="main">${markup(page, content)}</main>` + footer(content);
+    window.K2PublicWorkflows?.afterRender(page);
+    updateScrollState();
+    if (firstRender && location.hash) scrollToHash();
   }
+
   function handle(action, target) {
     if (action === 'open-menu') {
-      const open = target.getAttribute('aria-expanded') !== 'true';
-      target.setAttribute('aria-expanded', String(open));
-      document.getElementById('site-nav').classList.toggle('open', open);
-    } else if (action === 'testimonial') {
-      quoteIndex += Number(target.dataset.direction);
-      const slider = document.getElementById('testimonial-slider');
-      slider.innerHTML = quote();
-      slider.querySelector('[data-direction="' + Number(target.dataset.direction) + '"]')?.focus();
-      U.refreshIcons();
-    } else if (action === 'download') Cat.download(target);
-    else return Cat.handle(action, target);
+      setMenu(target.getAttribute('aria-expanded') !== 'true');
+    } else if (action === 'back-to-top') {
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: reduced ? 'instant' : 'smooth' });
+      document.querySelector('#site-header .brand')?.focus({ preventScroll: true });
+    } else if (action === 'gallery-open' && galleryEntries.length) {
+      openGallery(Number(target.dataset.index), target);
+    } else if (action === 'gallery-move' && galleryEntries.length) {
+      const direction = Number(target.dataset.direction);
+      openGallery(galleryIndex + direction, undefined, direction);
+    } else if (window.K2PublicWorkflows?.handle(action, target)) {
+      return true;
+    } else if (action === 'download') {
+      Cat.download(target);
+    } else {
+      return false;
+    }
     return true;
   }
+
+  window.addEventListener('scroll', updateScrollState, { passive: true });
+  matchMedia('(max-width: 1030px)').addEventListener('change', () => setMenu(false));
+  document.addEventListener('click', (event) => {
+    const toggle = document.getElementById('site-menu-toggle');
+    if (toggle?.getAttribute('aria-expanded') === 'true' && !event.target.closest('#site-header'))
+      setMenu(false);
+  });
+  document.addEventListener('keydown', (event) => {
+    const toggle = document.getElementById('site-menu-toggle');
+    if (
+      event.key === 'Escape' &&
+      toggle?.getAttribute('aria-expanded') === 'true' &&
+      !document.getElementById('dialog').open
+    ) {
+      setMenu(false);
+      toggle.focus();
+    }
+    if (galleryEntries.length < 2 || !document.querySelector('.editorial-lightbox[open]')) return;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      const direction = event.key === 'ArrowRight' ? 1 : -1;
+      openGallery(galleryIndex + direction, undefined, direction);
+    }
+  });
+
   window.K2Public = Object.freeze({ render, handle, markup, errorPage });
 })();

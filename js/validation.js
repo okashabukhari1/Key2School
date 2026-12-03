@@ -113,9 +113,16 @@
       fields: () => [
         ...person,
         req('institution', 'Institution name'),
+        req('kind', 'Resource request type', {
+          options: [
+            { value: 'digital', label: 'Digital teaching resource' },
+            { value: 'physical', label: 'Physical teaching toolkit' },
+          ],
+          value: 'digital',
+        }),
         req('subject', 'Resource title or topic'),
         req('category', 'Category', { options: K2Catalogues.categories('resources') }),
-        req('format', 'Preferred file type', { options: C.format }),
+        optional('format', 'Preferred digital file type', { options: C.format, empty: 'No preference' }),
         text('message', 'How should the resource work?', true),
       ],
     },
@@ -177,35 +184,60 @@
       fields: () => [
         ...person,
         optional('institution', 'Institution name'),
-        optional('inquiryType', 'Inquiry type', { options: ['General', 'Partnership'], value: 'General' }),
+        req('inquiryType', 'Inquiry type', {
+          options: [
+            { value: 'General', label: 'General inquiry' },
+            { value: 'Consultancy', label: 'Consultancy or service request' },
+            { value: 'Partnership', label: 'School partnership' },
+          ],
+          value: 'General',
+        }),
+        req('service', 'Required service', {
+          options: [
+            { value: 'general', label: 'General question' },
+            ...K2Brand.details.services.map((service) => ({ value: service.id, label: service.title })),
+          ],
+          value: 'general',
+        }),
         req('subject', 'Subject'),
         text('message', 'Message', true),
       ],
     },
   };
-  function formPage(page, content) {
+  function formPanel(page, options = {}) {
+    const { id, service, type, kind } = options;
     const def = definitions[page];
-    const id = U.params.get('id');
-    const isTraining = page === 'training-registration';
-    const isApplication = page === 'apply-job';
-    const cv = page === 'submit-cv' || isApplication;
-    const requested = isTraining ? D.get('training', id) : isApplication ? D.get('jobs', id) : null;
-    const record = D.publicRecord(requested) ? requested : null;
+    const training = page === 'training-registration';
+    const application = page === 'apply-job';
+    const cv = page === 'submit-cv' || application;
     const fields = def.fields();
     const selection = fields.find((field) => ['trainingId', 'jobId'].includes(field.name));
-    const blocked =
-      selection && (id ? !selection.options.some((entry) => entry.value === id) : !selection.options.length);
-    const prefill = { [isTraining ? 'trainingId' : 'jobId']: record?.id };
-    if (isApplication && record) prefill.position = record.title;
-    const info = record
-      ? `<h3>${U.e(record.title)}</h3><p>${U.e(isTraining ? U.formatDate(record.date) + ' · ' + record.mode : K2Catalogues.schoolOf(record)?.name || record.city)}</p>`
-      : page === 'contact'
-        ? `<h3>Contact information</h3><p>${U.contactLink('mailto', content.email)}</p><p>${U.contactLink('tel', content.phone)}</p><p>${U.e(content.address)}</p>`
-        : '<h3>What happens next?</h3><p>Your submission will appear in the demo administration workspace with a reference number.</p>';
-    return (
-      U.intro(def.title, def.desc, def.parent) +
-      `<section class="section tight"><div class="shell page-grid"><div class="panel">${blocked ? U.empty('This selection is closed', 'Choose an open listing to continue.', 'circle-alert') + U.link(def.parent[0], 'Back to listings', 'button primary', 'arrow-left') : `<div class="notice">Demonstration only. Enter fictional information and use a sample email address.</div><form class="form-grid" data-public-form="${page}" novalidate><div class="notice danger full" role="alert" data-form-error hidden></div>${[...fields, consent].map((spec) => U.field(spec, prefill)).join('')}<div class="actions full"><button class="button primary" type="submit">${def.button} ${U.icon('arrow-right')}</button><span>Required fields are marked with *</span></div></form>`}</div><aside class="panel">${info}${cv ? `<p><a class="link" href="${U.e(U.asset(C.sampleCV))}" download>${U.icon('download', 16)} Download the sample CV</a></p>` : ''}<div class="actions">${U.link('privacy', 'Privacy policy')}${U.link('terms', 'Terms and conditions')}</div></aside></div></section>`
-    );
+    const selected = selection?.options.find((entry) => entry.value === id);
+    if (selection && (id ? !selected : !selection.options.length)) {
+      return U.empty('This listing is closed', 'Choose an open listing to continue.', 'circle-alert');
+    }
+    const initial = {};
+    if (selected) initial[selection.name] = id;
+    if (application && selected) initial.position = D.get('jobs', id)?.title;
+    if (page === 'contact') {
+      if (K2Brand.details.services.some((entry) => entry.id === service)) initial.service = service;
+      if (['General', 'Consultancy', 'Partnership'].includes(type)) initial.inquiryType = type;
+      else if (initial.service) initial.inquiryType = 'Consultancy';
+    }
+    if (page === 'request-resource' && kind === 'physical') initial.kind = kind;
+    const legal = (route, label) =>
+      `<a class="link" href="${U.e(U.url(route))}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+    const cvHelp = cv
+      ? `<div class="actions full"><a class="link" href="${U.e(U.asset(C.sampleCV))}" download>${U.icon('file-text', 16)} Download the fictional sample CV</a><output data-file-feedback role="status"></output></div>`
+      : '';
+    const selectedName = selected ? `<p><strong>${U.e(selected.label)}</strong></p>` : '';
+    return `<div class="workflow-form">${selectedName}<p class="notice">This preview stores fictional submissions in this browser.</p><form class="form-grid" data-public-form="${page}" novalidate><div class="notice danger full" role="alert" data-form-error hidden></div>${fields.map((spec) => U.field(spec, initial)).join('')}${cvHelp}${U.field(consent)}<div class="actions full">${legal('privacy', 'Privacy Policy')}${legal('terms', 'Terms &amp; Conditions')}</div><div class="actions full"><button class="button primary" type="submit">${def.button} </button></div></form></div>`;
+  }
+  function fileFeedback(target) {
+    const feedback = target.form?.querySelector('[data-file-feedback]');
+    if (!feedback) return;
+    const selected = target.files[0];
+    feedback.textContent = selected ? K2Safe.pdfError(selected) || 'PDF selected' : '';
   }
   function demoEmail(value) {
     return /^[^\s@]+@(?:example\.(?:com|net|org)|[a-z0-9.-]+\.(?:test|invalid))$/i.test(value);
@@ -235,7 +267,8 @@
         (!/^\+?[0-9][0-9()\s-]*$/.test(value) || !/^\d{8,15}$/.test(value.replace(/[^0-9]/g, '')))
       )
         problem = 'Enter a fictional phone number with eight to fifteen digits.';
-      else if (control.type === 'file' && value?.size) problem = K2Safe.pdfError(value);
+      else if (control.type === 'file' && value?.size && control.name === 'cv')
+        problem = K2Safe.pdfError(value);
       if (!problem) continue;
       problems.push(control);
       control.setAttribute('aria-invalid', 'true');
@@ -290,15 +323,27 @@
         U.toast('You are subscribed in the demo.');
         return;
       } else {
-        const type = fields.inquiryType || definitions[route].type;
+        const requestedType = fields.inquiryType || definitions[route].type;
+        const serviceType = {
+          training: 'Training',
+          resources: 'Resource',
+          creative: 'Creative',
+          curriculum: 'Consultancy',
+          consultancy: 'Consultancy',
+          recruitment: 'Consultancy',
+        };
+        const type =
+          route === 'contact' && requestedType !== 'Partnership' && Object.hasOwn(serviceType, fields.service)
+            ? serviceType[fields.service]
+            : requestedType;
         if (route === 'hire-staff') fields.subject = fields.position;
         record = await D.inquiry({ ...fields, type, employmentType: fields.typeEmployment });
         label = 'Your request was received';
       }
       const confirmation = document.createElement('div');
-      confirmation.className = 'notice success';
+      confirmation.className = 'notice success workflow-success';
       confirmation.tabIndex = -1;
-      confirmation.innerHTML = `<h2>${U.e(label)}</h2><p>Reference <strong>${U.e(record.id)}</strong></p><p>A confirmation for ${U.e(fields.email)} was simulated locally.</p>${U.link(definitions[route].parent?.[0] || 'index', 'Continue browsing', 'button secondary', 'arrow-right')}`;
+      confirmation.innerHTML = `<h2>${U.icon('circle-check', 24)} ${U.e(label)}</h2><p>Reference <strong>${U.e(record.id)}</strong></p><p>A confirmation for ${U.e(fields.email)} was simulated locally.</p>${U.link(definitions[route].parent?.[0] || 'index', 'Continue browsing', 'button secondary', '')}`;
       form.replaceWith(confirmation);
       confirmation.focus();
       U.toast(label);
@@ -311,5 +356,13 @@
       if (button) button.disabled = false;
     }
   }
-  window.K2Forms = Object.freeze({ formPage, definitions, validate, formError, submit, demoEmail });
+  window.K2Forms = Object.freeze({
+    formPanel,
+    definitions,
+    validate,
+    formError,
+    submit,
+    demoEmail,
+    fileFeedback,
+  });
 })();

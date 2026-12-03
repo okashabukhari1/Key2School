@@ -23,6 +23,7 @@
     downloads: 'DL',
     newsletter: 'NL',
     audit: 'AU',
+    gallery: 'PHOTO',
   };
   let snapshot;
   let serialized;
@@ -69,6 +70,63 @@
     }
     return recovered;
   }
+  function upgradeProfile(state, existing, defaults) {
+    const profile = defaults.content?.find((record) => record.id === 'site');
+    if (
+      profile?.profileVersion !== 2 ||
+      (Array.isArray(existing.content)
+        ? existing.content.find((record) => record?.id === 'site')?.profileVersion || 0
+        : 0) >= 2
+    )
+      return;
+    const restored = state.content.find((record) => record.id === 'site');
+    state.content = [
+      {
+        ...restored,
+        ...window.K2Brand.details,
+        id: 'site',
+        privacy: restored?.privacy || profile.privacy,
+        terms: restored?.terms || profile.terms,
+      },
+    ];
+    const officialTraining = new Map(
+      defaults.training.filter((training) => training.legacyTitle).map((training) => [training.id, training]),
+    );
+    const resourceGroups = new Map(
+      defaults.resources
+        .filter((resource) => resource.legacyCategory)
+        .map((resource) => [resource.id, resource]),
+    );
+    state.training = state.training.map((record) => {
+      const update = officialTraining.get(record.id);
+      return update && record.title === update.legacyTitle && !record.updatedAt
+        ? {
+            ...record,
+            title: update.title,
+            category: update.category,
+            description: update.description,
+            objectives: update.objectives,
+            outline: update.outline,
+            venue: update.venue,
+          }
+        : record;
+    });
+    state.resources = state.resources.map((record) => {
+      const update = resourceGroups.get(record.id);
+      return update && record.category === update.legacyCategory && !record.updatedAt
+        ? { ...record, category: update.category }
+        : record;
+    });
+    window.K2Brand.resourceCategories.forEach((name) => {
+      if (!state.categories.some((category) => category.module === 'resources' && category.name === name)) {
+        const category = defaults.categories.find(
+          (entry) => entry.module === 'resources' && entry.name === name,
+        );
+        if (category && !state.categories.some((entry) => entry.id === category.id))
+          state.categories.push(category);
+      }
+    });
+  }
   const read = () => {
     try {
       if (!storageAvailable && snapshot) return snapshot;
@@ -92,6 +150,7 @@
               return [name, !restored.length && ['content', 'settings'].includes(name) ? records : restored];
             }),
           );
+          upgradeProfile(snapshot, state, fixtures);
           serialized = saved;
           return snapshot;
         }
@@ -105,16 +164,18 @@
     }
     return snapshot;
   };
-  const persist = (state) => {
-    snapshot = state;
+  const persist = (state, requireStorage = false) => {
     try {
       const encoded = JSON.stringify(state);
       localStorage.setItem(key, encoded);
       serialized = encoded;
       storageAvailable = true;
     } catch {
+      if (requireStorage)
+        throw new Error('This browser could not save the gallery. Free some storage and try again.');
       storageAvailable = false;
     }
+    snapshot = state;
   };
   const list = (name) => copy(read()[name] || []);
   const get = (name, id) => list(name).find((entry) => entry.id === id);
@@ -165,13 +226,13 @@
     const actor = state.users?.find((item) => item.id === sessionId())?.name || 'Demo visitor';
     state.audit.unshift(createRecord('audit', { action, collection, recordId: id, actor }));
   };
-  function change(action, name, update) {
+  function change(action, name, update, requireStorage = false) {
     const run = () => {
       const state = copy(read());
       const record = update(state);
       const changes = Array.isArray(record) ? record : [record];
       changes.forEach((entry) => audit(state, action, name, entry.id));
-      persist(state);
+      persist(state, requireStorage);
       return copy(record);
     };
     const pending = operationQueue.then(() =>
@@ -180,6 +241,36 @@
     operationQueue = pending.catch(() => {});
     return pending;
   }
+  function saveGallery(fields, id = '', remove = false) {
+    return change(
+      remove ? 'Removed gallery photo' : 'Published gallery photo',
+      'content',
+      (state) => {
+        if (!allowed('content')) throw new Error('This account lacks content permissions.');
+        const content = state.content.find((record) => record.id === 'site');
+        const gallery = content.gallery || [];
+        const index = gallery.findIndex((entry, i) => (entry.id || String(i)) === id);
+        if (id && index < 0) throw new Error('This gallery entry is no longer available.');
+        const next = [...gallery];
+        if (remove) next.splice(index, 1);
+        else {
+          const previous = next[index];
+          const entry = { ...previous, ...fields, id: previous?.id || reference('gallery') };
+          if (index < 0) next.push(entry);
+          else next[index] = entry;
+        }
+        if (next.reduce((total, entry) => total + (entry.photo?.length || 0), 0) > 1500000)
+          throw new Error('The demo gallery is full. Remove an uploaded photo before adding another.');
+        content.gallery = next;
+        return content;
+      },
+      true,
+    );
+  }
+  const allowed = (module) => {
+    const modules = session()?.role.modules;
+    return Array.isArray(modules) && (modules.includes('*') || modules.includes(module));
+  };
   function save(name, fields, id) {
     return change(id ? 'Updated' : 'Created', name, (state) => {
       const entries = state[name];
@@ -566,10 +657,8 @@
     login,
     session,
     logout: () => setSession(null),
-    allowed: (module) => {
-      const modules = session()?.role.modules;
-      return Array.isArray(modules) && (modules.includes('*') || modules.includes(module));
-    },
+    allowed,
+    saveGallery,
     publicRecord,
     open,
     seats,

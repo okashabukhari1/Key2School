@@ -7,10 +7,10 @@
     { e, link, btn, badge, icon, formatDate, money } = U;
   const types = {
     training: {
-      title: 'Training Programs',
+      title: 'Training Programmes',
       detail: 'training-details',
       intro:
-        'Build practical skills alongside other educators. Find online and in-person programs for teachers, leaders and school teams.',
+        'Build practical skills alongside other educators. Find online and in-person programmes for teachers, leaders and school teams.',
     },
     resources: {
       title: 'School Resources',
@@ -52,11 +52,13 @@
   const salary = (entry) =>
     `${money(entry.salaryMin)}–${Number(entry.salaryMax || entry.salaryMin || 0).toLocaleString('en-PK')}`;
   const trainingLabel = (entry) =>
-    !D.open(entry)
-      ? 'Registration closed'
-      : D.seats(entry.id)
-        ? D.seats(entry.id) + ' seats available'
-        : 'Fully booked';
+    entry.date < D.date()
+      ? 'Completed'
+      : !D.open(entry)
+        ? 'Registration closed'
+        : D.seats(entry.id)
+          ? D.seats(entry.id) + ' seats available'
+          : 'Fully booked';
   function card(name, entry, list = false) {
     const detail = types[name].detail;
     const key = { id: entry.id };
@@ -85,12 +87,12 @@
       info = [
         subtitle('file-text', entry.format + ' · ' + (C.sampleSize[entry.format] || entry.size)),
         subtitle('calendar-days', formatDate(entry.createdAt, true)),
-        `<span>${icon('download', 15)}<span data-resource-download-count="${e(entry.id)}">${Number(entry.downloads) || 0}</span> downloads</span>`,
+        `<span>${icon('file-text', 15)}<span data-resource-download-count="${e(entry.id)}">${Number(entry.downloads) || 0}</span> downloads</span>`,
       ];
       category = entry.category;
       actions =
         link(detail, 'Preview', 'button secondary small', '', key) +
-        btn('Download', 'download', 'button primary small', 'download', key);
+        btn('Download', 'download', 'button primary small', 'file-text', key);
     } else {
       summary = schoolOf(entry)?.name || 'Partner school';
       info = [
@@ -146,28 +148,29 @@
       ),
     ].sort((a, b) => String(a).localeCompare(b, undefined, { numeric: true }));
   let current;
-  function mount(name) {
+  function mount(name, before = '') {
     current = { name, page: 1, view: 'grid', sort: name === 'training' ? 'earliest' : 'newest' };
     const type = types[name];
     const fields = [
       { name: 'q', label: 'Search', type: 'search', placeholder: 'Search by keyword' },
       ...filterDefinitions[name](),
+      ...(name === 'training'
+        ? [{ name: 'period', label: 'Programme status', options: ['Upcoming', 'Completed'] }]
+        : []),
     ];
     const supplemental = {
-      training: link(
-        'customized-training',
-        'Request customized training',
-        'button secondary',
-        'arrow-up-right',
-      ),
-      resources: link('resource-category', 'Browse categories', 'button secondary', 'arrow-up-right'),
-      jobs:
-        link('submit-cv', 'Submit your CV', 'button secondary', 'arrow-up-right') +
-        link('hire-staff', 'Hire school staff', 'button primary', 'arrow-up-right'),
+      training: link('customized-training', 'Request customized training', 'button secondary', ''),
+      resources:
+        link('request-resource', 'Request a resource', 'button secondary', '') +
+        link('request-resource', 'Ask about physical toolkits', 'link', '', {
+          kind: 'physical',
+        }),
+      jobs: '',
     };
     return (
       U.intro(type.title, type.intro) +
-      `<section class="section tight"><div class="shell"><div class="actions catalog-actions">${supplemental[name]}</div><div class="catalogue"><form id="catalog-filter" class="filters"><h3>Filters</h3>${fields.map((spec) => U.field(spec, { category: U.params.get('category') })).join('')}<div class="actions"><button class="button primary" type="submit">Apply filters</button>${btn('Clear', 'catalog-clear', 'button secondary')}</div></form><div class="catalogue-results"><div class="results-bar"><p id="catalog-count" role="status"></p><div class="actions">${U.field(
+      before +
+      `<section class="section tight"><div class="shell">${name === 'training' ? '<p class="catalog-context">Programme names follow the company profile. Dates, trainers, fees and availability are illustrative.</p>' : ''}${supplemental[name] ? `<div class="actions catalog-actions">${supplemental[name]}</div>` : ''}<div id="categories" class="catalogue"><dialog id="catalog-filter-drawer" class="drawer filter-drawer" aria-labelledby="catalog-filter-title"><header><h2 id="catalog-filter-title">Filters</h2><form method="dialog"><button class="button secondary small">Close</button></form></header><form id="catalog-filter" class="dialog-content filters">${fields.map((spec) => U.field(spec, { category: U.params.get('category') })).join('')}<div class="actions"><button class="button primary" type="submit">Apply filters</button>${btn('Clear', 'catalog-clear', 'button secondary')}</div></form></dialog><div class="catalogue-results"><div class="results-bar"><div class="catalog-results-summary"><button class="button secondary catalog-filter-toggle" type="button" data-action="catalog-filter-toggle" aria-controls="catalog-filter-drawer" aria-haspopup="dialog" aria-expanded="false">${icon('sliders-horizontal', 16)} Filters</button><p id="catalog-count" role="status"></p></div><div class="actions catalog-view-controls">${U.field(
         {
           name: 'catalog-sort',
           label: 'Sort by',
@@ -195,7 +198,7 @@
     const filters = U.values(form);
     const query = (filters.q || '').toLowerCase();
     const options = Object.entries(filters).filter(
-      ([key, value]) => value && !['q', 'from', 'to', 'salary'].includes(key),
+      ([key, value]) => value && !['q', 'from', 'to', 'salary', 'period'].includes(key),
     );
     const records = collection(name).filter((record) => {
       const keywords = [
@@ -209,6 +212,8 @@
         .toLowerCase();
       if (!keywords.includes(query) || !options.every(([key, value]) => record[key] === value)) return false;
       if ((filters.from && record.date < filters.from) || (filters.to && record.date > filters.to))
+        return false;
+      if (filters.period && (record.date < D.date() ? 'Completed' : 'Upcoming') !== filters.period)
         return false;
       if (filters.salary) {
         const minimum = Number(filters.salary);
@@ -233,12 +238,26 @@
     document.getElementById('catalog-count').textContent =
       records.length + (records.length === 1 ? ' result' : ' results');
     document.getElementById('catalog-output').innerHTML = row.length
-      ? `<div class="${view === 'list' ? 'list-grid' : 'card-grid'}">${row.map((entry) => card(name, entry, view === 'list')).join('')}</div>${U.pagination(current.page, pages, records.length)}`
+      ? `<div class="${view === 'list' ? 'list-grid' : 'card-grid'} catalog-grid">${row.map((entry) => card(name, entry, view === 'list')).join('')}</div>${U.pagination(current.page, pages, records.length)}`
       : U.empty();
     U.refreshIcons();
   }
   function handle(action, target) {
     if (!document.getElementById('catalog-filter')) return false;
+    if (action === 'catalog-filter-toggle') {
+      const drawer = document.getElementById('catalog-filter-drawer');
+      drawer.showModal();
+      target.setAttribute('aria-expanded', 'true');
+      drawer.addEventListener(
+        'close',
+        () => {
+          target.setAttribute('aria-expanded', 'false');
+          target.focus({ preventScroll: true });
+        },
+        { once: true },
+      );
+      return true;
+    }
     if (action === 'catalog-clear') {
       document.getElementById('catalog-filter').reset();
       document
@@ -306,11 +325,11 @@
   };
   function preview(entry) {
     const name = sampleNames[entry.format];
-    return `<div class="doc-preview"><div class="card-icon">${icon('file-text', 22)}</div><h3>${e(name || 'Education sample')}</h3><p>${e(sampleInfo[entry.format] || 'Fictional education template.')}</p>${sampleExcerpts[entry.format] ? `<ul>${sampleExcerpts[entry.format].map((item) => `<li>${e(item)}</li>`).join('')}</ul>` : ''}<p>Demonstration download. Listings in this format share this sample file.</p>${entry.format === 'PDF' ? `<a class="link" href="${e(formatSample(entry.format))}" target="_blank" rel="noopener noreferrer">Open sample PDF ${icon('external-link', 15)}</a>` : ''}</div>`;
+    return `<div class="doc-preview"><div class="card-icon">${icon('file-text', 22)}</div><h3>${e(name || 'Education sample')}</h3><p>${e(sampleInfo[entry.format] || 'Fictional education template.')}</p>${sampleExcerpts[entry.format] ? `<ul>${sampleExcerpts[entry.format].map((item) => `<li>${e(item)}</li>`).join('')}</ul>` : ''}<p>Demonstration download. Listings in this format share this sample file.</p>${entry.format === 'PDF' ? `<a class="link" href="${e(formatSample(entry.format))}" target="_blank" rel="noopener noreferrer">Open sample PDF </a>` : ''}</div>`;
   }
   function detail(name, id) {
     const closedJob = name === 'jobs';
-    const entry = D.get(name, id) || collection(name)[0];
+    const entry = D.get(name, id);
     if (
       !entry ||
       (id && entry.id !== id) ||
@@ -348,7 +367,7 @@
         ['Registration deadline', formatDate(entry.deadline)],
       ];
       actions = openTraining(entry)
-        ? link('training-registration', 'Register now', 'button primary', 'arrow-right', { id: entry.id })
+        ? link('training-registration', 'Register now', 'button primary', '', { id: entry.id })
         : badge(trainingLabel(entry), 'gold');
     } else if (name === 'resources') {
       body =
@@ -361,7 +380,7 @@
         ['Access', entry.access],
         ['Downloads', entry.downloads, entry.id],
       ];
-      actions = btn('Download sample', 'download', 'button primary', 'download', { id: entry.id });
+      actions = btn('Download sample', 'download', 'button primary', 'file-text', { id: entry.id });
     } else {
       const school = schoolOf(entry);
       body =
@@ -387,17 +406,17 @@
         ['Status', D.open(entry) ? 'Open' : 'Closed'],
       ];
       actions = D.open(entry)
-        ? link('apply-job', 'Apply now', 'button primary', 'arrow-right', { id: entry.id })
+        ? link('apply-job', 'Apply now', 'button primary', '', { id: entry.id })
         : badge('Applications closed', 'gold');
     }
     const related = collection(name)
       .filter((item) => item.id !== entry.id)
       .sort((a, b) => Number(b.category === entry.category) - Number(a.category === entry.category))
       .slice(0, 3);
-    return (
-      U.intro(entry.title, entry.category, [name, types[name].title]) +
-      `<section class="section tight"><div class="shell"><div class="page-grid"><article class="prose">${body}</article><aside class="panel"><h3>${name === 'training' ? 'Program information' : name === 'jobs' ? 'Vacancy information' : 'File information'}</h3>${detailRows(info)}${actions}</aside></div>${related.length ? `<section class="section tight">${U.heading('Related ' + (name === 'training' ? 'programs' : name))}<div class="card-grid">${related.map((item) => card(name, item)).join('')}</div></section>` : ''}</div></section>`
-    );
+    return {
+      title: entry.title,
+      html: `<div class="listing-detail"><div class="detail-summary">${badge(entry.category)}${detailRows(info)}${actions}</div><article class="prose">${body}</article>${related.length ? `<section class="related-links"><h3>Related listings</h3><ul>${related.map((item) => `<li>${link(types[name].detail, item.title, 'link', '', { id: item.id })}</li>`).join('')}</ul></section>` : ''}</div>`,
+    };
   }
   async function download(target) {
     try {

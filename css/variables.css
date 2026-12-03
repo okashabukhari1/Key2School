@@ -11,14 +11,25 @@
   font-display: swap;
 }
 :root {
-  --navy: #142d4e;
-  --navy-deep: #0e223b;
-  --teal: #087f8c;
-  --teal-dark: #076975;
-  --teal-pale: #e6f3f3;
-  --gold: #d4a853;
+  --navy: #0c2742;
+  --navy-deep: #081e33;
+  --teal: #627b92;
+  --teal-dark: #244765;
+  --teal-pale: #eaf0f5;
+  --gold: #b99a50;
   --gold-pale: #fbf2dd;
-  --bg: #f4f7fa;
+  --bg: #f4f6f8;
+  --ivory: #f8f8f3;
+  --light-gold: #dcc581;
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+  --space-64: 64px;
+  --space-96: 96px;
   --white: #fff;
   --text: #172334;
   --muted: #52647b;
@@ -30,12 +41,12 @@
   --success-bg: #e5f4eb;
   --ink-on-navy: #e0e9f2;
   --muted-on-navy: #c8d7e8;
-  --text-gold: #f0cb85;
-  --gold-hover: #e4bf76;
+  --text-gold: #dcc581;
+  --gold-hover: #dcc581;
   --divider-on-navy: #ffffff40;
   --outline-on-navy: #ffffff80;
   --hover-on-navy: #ffffff1a;
-  --teal-hover: #055560;
+  --teal-hover: #0c2742;
   --border-hover: #afbccc;
   --control-border: #bcc9d7;
   --ink-gold: #714b0e;

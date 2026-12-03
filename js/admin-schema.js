@@ -29,9 +29,10 @@
   ];
   const definitions = {
     training: {
-      title: 'Training programs',
-      singular: 'training program',
-      preview: 'training-details',
+      title: 'Training programmes',
+      singular: 'training programme',
+      preview: 'training',
+      previewKey: 'programme',
       publish: true,
       columns: [
         ['title', 'Program'],
@@ -115,7 +116,8 @@
     resources: {
       title: 'Resource library',
       singular: 'resource',
-      preview: 'resource-details',
+      preview: 'resources',
+      previewKey: 'resource',
       publish: true,
       columns: [
         ['title', 'Resource'],
@@ -157,7 +159,8 @@
     jobs: {
       title: 'Job vacancies',
       singular: 'vacancy',
-      preview: 'job-details',
+      preview: 'jobs',
+      previewKey: 'vacancy',
       publish: true,
       columns: [
         ['title', 'Vacancy'],
@@ -297,12 +300,14 @@
         ['designation', 'Role'],
         ['institution', 'School'],
         ['quote', 'Testimonial'],
+        ['approved', 'Publication'],
       ],
       fields: () => [
         required('name', 'Name'),
         required('designation', 'Designation'),
         required('institution', 'Institution'),
         text('quote', 'Testimonial', true),
+        field('approved', 'Approve this testimonial for public display', { type: 'checkbox' }),
       ],
     },
     faq: {
@@ -385,6 +390,45 @@
       columns: [['email', 'Demo email'], ...typicalMeta],
     },
   };
+  definitions.attendance = {
+    ...definitions.registrations,
+    title: 'Training attendance',
+    columns: [
+      ['name', 'Participant'],
+      ['program', 'Programme'],
+      ['institution', 'Institution'],
+      ['status', 'Registration'],
+      ['attendance', 'Attendance'],
+    ],
+    fields: () => [select('attendance', 'Attendance', ['Unmarked', 'Present', 'Absent'], 'Unmarked')],
+  };
+  definitions.interviews = {
+    title: 'Candidate interviews',
+    singular: 'interview',
+    readonly: true,
+    columns: [
+      ['candidate', 'Candidate'],
+      ['date', 'Date'],
+      ['time', 'Time'],
+      ['job', 'Vacancy'],
+      ['location', 'Location'],
+      ['notes', 'Notes'],
+    ],
+    filters: ['jobId'],
+  };
+  definitions.placements = {
+    title: 'Successful placements',
+    singular: 'placement',
+    readonly: true,
+    columns: [
+      ['candidate', 'Candidate'],
+      ['position', 'Position'],
+      ['school', 'School'],
+      ['date', 'Placement date'],
+      ['id', 'Reference'],
+    ],
+    filters: ['schoolId'],
+  };
   const filterLabels = {
     schoolId: 'School',
     trainingId: 'Program',
@@ -407,45 +451,63 @@
     position: 'Position',
     mode: 'Training mode',
   };
-  const contentFields = [
-    [
-      'hero',
+  const contentFields = {
+    homepage: [
       'Homepage hero',
-      [required('heroTitle', 'Hero heading'), text('heroDescription', 'Supporting copy', true)],
+      [
+        required('heroTitle', 'Hero heading'),
+        required('tagline', 'Tagline'),
+        text('heroDescription', 'Supporting copy', true),
+      ],
+      (content) => content.heroTitle,
     ],
-    [
-      'about',
+    company: [
       'Company, mission and vision',
       [
         text('company', 'Company information', true),
         text('mission', 'Mission', true),
         text('vision', 'Vision', true),
+        text('approach', 'Consultancy approach', true),
       ],
+      (content) => content.company,
     ],
-    ['services', 'Service descriptions', []],
-    ['stats', 'Business impact figures', []],
-    [
-      'contact',
+    founder: [
+      'Founder introduction',
+      [
+        required('name', 'Name'),
+        required('designation', 'Designation'),
+        text('bio', 'Biography', true),
+        text('quote', 'Founder quote'),
+      ],
+      (content) => content.founder?.name || 'Founder biography and quote',
+    ],
+    contact: [
       'Contact and social links',
       [
-        phone(),
-        email(),
-        required('address', 'Office address'),
+        required('phone', 'Business phone', { type: 'tel' }),
+        required('email', 'Business email', { type: 'email' }),
+        required('address', 'Business location'),
+        field('whatsapp', 'WhatsApp number', {
+          type: 'tel',
+          pattern: '[0-9]{8,15}',
+          hint: 'Enter the country code and number using digits only.',
+        }),
         field('linkedin', 'LinkedIn link', { type: 'url' }),
         field('facebook', 'Facebook link', { type: 'url' }),
         field('instagram', 'Instagram link', { type: 'url' }),
       ],
+      (content) => content.address,
     ],
-    [
-      'legal',
+    legal: [
       'Footer and legal content',
       [
         text('footer', 'Footer introduction', true),
         text('privacy', 'Privacy policy', true),
         text('terms', 'Terms and conditions', true),
       ],
+      () => 'Update the footer, Privacy Policy and Terms & Conditions.',
     ],
-  ];
+  };
   window.K2AdminSchema = Object.freeze({
     definitions,
     filterLabels,

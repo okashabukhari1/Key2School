@@ -17,17 +17,40 @@
   };
   if (U.local && body.dataset.page !== 'index') {
     const values = Object.fromEntries(U.params.entries());
-    location.replace(U.url(body.dataset.page, values, body.dataset.area));
+    const target = U.url(body.dataset.page, values, body.dataset.area);
+    location.replace(target.includes('#') ? target : target + location.hash);
     return;
   }
+  if (U.local) {
+    const area = adminPage ? 'admin' : 'public';
+    const route = adminPage || publicPage;
+    const values = Object.fromEntries(U.params);
+    if (K2Routes.resolve(route, values, area).page !== route) {
+      location.replace(U.url(route, values, area));
+      return;
+    }
+  }
+  const signInUrl = () =>
+    U.url(
+      'login',
+      {
+        next: adminPage,
+        nextId: U.params.get('id'),
+        nextTab: U.params.get('tab'),
+        nextTrainingId: U.params.get('trainingId'),
+        nextJobId: U.params.get('jobId'),
+        nextReport: U.params.get('report'),
+      },
+      'admin',
+    );
   try {
-    if (adminPage && adminPage !== 'login' && !K2DB.session())
-      location.replace(U.url('login', { next: adminPage, nextId: U.params.get('id') }, 'admin'));
+    if (adminPage && adminPage !== 'login' && !K2DB.session()) location.replace(signInUrl());
     else if (adminPage) K2Admin.render(adminPage);
     else K2Public.render(publicPage);
     pageTitle();
     U.app.querySelector('main')?.setAttribute('tabindex', '-1');
     U.refreshIcons();
+    K2Motion.scan();
     if (!K2DB.storageAvailable())
       U.toast('Browser storage is unavailable. Demo changes last until the page reloads.', true);
   } catch (error) {
@@ -36,37 +59,21 @@
     U.refreshIcons();
   }
 
-  document.addEventListener(
-    'error',
-    (event) => {
-      const image = event.target;
-      if (image instanceof HTMLImageElement && image.closest('.brand') && !image.dataset.fallback) {
-        image.dataset.fallback = '1';
-        image.src = U.asset(K2Config.fallbackLogo);
-      }
-    },
-    true,
-  );
-
   document.addEventListener('click', (event) => {
     const target = event.target.closest('[data-action]');
     if (target) {
       if (adminPage) K2Admin.handle(target.dataset.action, target);
       else K2Public.handle(target.dataset.action, target);
     }
-    document
-      .querySelectorAll('.nav-dropdown[open],.admin-account[open],.row-actions[open]')
-      .forEach((menu) => {
-        if (!menu.contains(event.target)) menu.open = false;
-      });
+    document.querySelectorAll('.admin-account[open],.row-actions[open]').forEach((menu) => {
+      if (!menu.contains(event.target)) menu.open = false;
+    });
   });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !document.getElementById('dialog').open) {
-      [...document.querySelectorAll('.nav-dropdown[open], .admin-account[open], .row-actions[open]')].forEach(
-        (menu) => {
-          menu.open = false;
-        },
-      );
+      [...document.querySelectorAll(' .admin-account[open], .row-actions[open]')].forEach((menu) => {
+        menu.open = false;
+      });
     }
     if (
       adminPage &&
@@ -84,7 +91,10 @@
     const form = event.target;
     if (form.method === 'dialog') return;
     const submitters = {
-      'catalog-filter': () => K2Catalogues.changed(form),
+      'catalog-filter': () => {
+        K2Catalogues.changed(form);
+        document.getElementById('catalog-filter-drawer').close();
+      },
       'admin-record-filters': () => K2AdminRecords.filter(form),
       'pipeline-search': () => K2AdminProfiles.pipelineFilter(form),
       'report-filters': () => K2Reports.update(),
@@ -102,6 +112,7 @@
   });
   document.addEventListener('change', (event) => {
     const target = event.target;
+    if (target.type === 'file' && target.form?.dataset.publicForm) K2Forms.fileFeedback(target);
     if (target.name === 'catalog-sort' || target.closest('#catalog-filter')) K2Catalogues.changed(target);
     if (adminPage) K2AdminRecords.changed(target);
   });
@@ -117,7 +128,7 @@
       ['key2school-demo-v1', 'key2school-demo-session'].includes(event.key) &&
       !K2DB.session()
     ) {
-      location.replace(U.url('login', { next: adminPage, nextId: U.params.get('id') }, 'admin'));
+      location.replace(signInUrl());
       return;
     }
     if (adminPage && adminPage !== 'login' && event.key === 'key2school-demo-session') {
@@ -133,6 +144,7 @@
         else K2Public.render(publicPage);
       }
       U.refreshIcons();
+      K2Motion.scan();
     }
   });
 })();
